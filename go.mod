@@ -1,4 +1,4 @@
-module zonapp-monthly-bills
+module zonapp-bills
 
 go 1.26.0
 
