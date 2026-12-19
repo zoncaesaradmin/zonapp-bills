@@ -1,3 +1,5 @@
+import { mountWorkspaceHeader } from "./workspace-header/header.js";
+
 const provider = location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
 const workspace = provider ? "/provider" : "/app";
@@ -7,9 +9,7 @@ const legacyFixture = location.hostname === "127.0.0.1" && new URLSearchParams(l
 const status = document.querySelector("#status");
 const content = document.querySelector("#content");
 const sign = document.querySelector("#sign");
-const backLink = document.querySelector("#workspace");
-backLink.href = workspace;
-if (!provider) backLink.textContent = "Back to Dashboard";
+const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), { backHref: workspace });
 
 function element(tag, text, properties = {}) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -90,17 +90,20 @@ async function providerScreen(workType, fixture) {
   const launch = new URLSearchParams(location.search);
   let zones;
   let providerID;
+  let providerRole;
   if (office) {
-    backLink.href = "/provider/office";
+    header.setBack("/provider/office", "Back to Admin Team");
     zones = (await request("/api/provider/v1/office")).zonities;
     if (!zones.length) {
       content.append(element("p", "You need a Zonity Admin Team assignment to manage bills."));
       return;
     }
   } else {
-    const profiles = fixture ? [{ id: "fixture-provider", provider_type: "internal" }] :
-      (await request("/api/provider/v1/provider/providers")).providers;
-    const providers = profiles.filter(profile => profile.provider_type === "internal");
+    const context = fixture ? {
+      selected_provider_id: "fixture-provider", role: "provider-admin",
+      providers: [{ id: "fixture-provider", provider_type: "internal" }]
+    } : await request("/api/provider/v1/provider/me");
+    const providers = context.providers.filter(profile => profile.provider_type === "internal");
     if (!providers.length) {
       content.append(element("p", "Create or join an internal provider in the provider workspace to manage bills."));
       return;
@@ -115,6 +118,14 @@ async function providerScreen(workType, fixture) {
       content.append(element("p", "Open Bills from your internal provider’s workspace."));
       return;
     }
+    const scope = new URLSearchParams({ provider_id: providerID });
+    const selected = context.selected_provider_id === providerID ? context : await request(`/api/provider/v1/provider/me?${scope}`);
+    if (selected.selected_provider_id !== providerID) {
+      content.append(element("p", "Open Bills from your internal provider’s workspace."));
+      return;
+    }
+    providerRole = selected.role;
+    header.setBack(`/provider?${scope}`);
     zones = (await request(billingURL())).zonities;
     if (!zones.length) {
       content.append(element("p", "There are no Zonities available for billing."));
@@ -143,8 +154,14 @@ async function providerScreen(workType, fixture) {
 
   async function loadZonity() {
     panels.replaceChildren();
-    if (!zone.value) return;
-    const zonity = zone.value;
+    const selected = zones.find(item => item.id === zone.value);
+    header.setContext(office ? selected?.role : providerRole, selected?.name);
+    if (office) {
+      const back = selected ? `/provider/office?${new URLSearchParams({ zonity_id: selected.id })}` : "/provider/office";
+      header.setBack(back, "Back to Admin Team");
+    }
+    if (!selected) return;
+    const zonity = selected.id;
     const schedulesPanel = element("section");
     const historyPanel = element("section");
     panels.append(schedulesPanel, historyPanel);
@@ -407,6 +424,8 @@ function providerHistory(panel, billingURL, showProvider) {
 
 async function start() {
   content.replaceChildren();
+  header.setBack(workspace);
+  header.setContext();
   const session = await request(auth);
   const fixture = session?.fixture || legacyFixture;
   if (!session?.authenticated) {

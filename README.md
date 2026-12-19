@@ -23,7 +23,7 @@ or deleted. The app catches up after a restart.
 ## Try it with the public kit
 
 Install Go 1.26 and Node.js 22 or later. Download
-Zonapp Kit 1.0.6 or later and its SHA-256 checksum from the
+Zonapp Kit 1.0.11 or later and its SHA-256 checksum from the
 [Developers page](https://zonity.in/developers/).
 Run `shasum -a 256 -c zonapp-kit-v1.tar.gz.sha256` before unpacking it.
 For standalone development, export `KIT` with the extracted directory path.

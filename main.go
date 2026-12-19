@@ -75,6 +75,7 @@ func main() {
 	}
 	for _, prefix := range []string{"/app/mini-apps/" + Slug + "/", "/provider/mini-apps/" + Slug + "/"} {
 		mux.Handle("GET "+prefix, http.StripPrefix(prefix, http.FileServer(http.FS(web))))
+		sdk.RegisterWorkspaceHeader(mux, prefix)
 	}
 	sdk.RegisterHealth(mux, func(ctx context.Context) error {
 		_, err := db.ExecContext(ctx, "BEGIN IMMEDIATE; ROLLBACK;")
