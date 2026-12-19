@@ -1,0 +1,6 @@
+FROM scratch
+ARG APP_UID
+COPY app /app
+USER ${APP_UID}:${APP_UID}
+EXPOSE 8080
+ENTRYPOINT ["/app"]

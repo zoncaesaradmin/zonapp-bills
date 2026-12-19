@@ -1,0 +1,1000 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Bills",
+    "version": "0.1.5"
+  },
+  "x-application": {
+    "apiVersion": "zon.app/v1",
+    "id": "monthly-fee",
+    "audiences": ["customer", "provider"],
+    "runAsUser": 12003
+  },
+  "paths": {
+    "/api/customer/v1/applications/monthly-fee/bills": {
+      "get": {
+        "operationId": "listCustomerMonthlyBills",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer's issued bills and unpaid count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyFeeCustomerPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/monthly-fee/bills": {
+      "parameters": [
+        {
+          "name": "provider_id",
+          "in": "query",
+          "description": "Required when using legacy Internal Provider billing.",
+          "schema": { "type": "string" }
+        },
+        {
+          "name": "zonity_id",
+          "in": "query",
+          "description": "Required for Zonity Admin Team billing. Selects the Zonity scoped to the Admin Team assignment. In the legacy flow an explicit Zonity can be used for a historical month.",
+          "schema": { "type": "string" }
+        }
+      ],
+      "get": {
+        "operationId": "getProviderMonthlyBilling",
+        "description": "Reviews the bills issued in the selected month and supports manual issuance previews.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}$"
+            }
+          },
+          {
+            "name": "history",
+            "in": "query",
+            "description": "Set to 1 to list issued bills without loading the member roster. Requires zonity_id and month.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The authorized billing Zonity and the selected month's recipients or issued bills.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyFeeProviderView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The selected Zonity is unavailable for new bills or has no issued bill history.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Member roster exceeds the billing limit."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "issueMonthlyBills",
+        "description": "Issues bills for the selected Zonity using a current administrative grant.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "month",
+                  "due_date",
+                  "amount_minor",
+                  "description",
+                  "revision",
+                  "excluded"
+                ],
+                "properties": {
+                  "zonity_id": {
+                    "type": "string",
+                    "description": "If supplied, must match the authorized Zonity."
+                  },
+                  "month": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}$"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                  },
+                  "amount_minor": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000000,
+                    "description": "Amount in paise."
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "excluded": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Issued one bill per included recipient and saved the exclusions."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "The selected Zonity is unavailable for new bills.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The month was issued already or the recipient preview is stale or too large."
+          },
+          "413": {
+            "description": "Request too large."
+          },
+          "415": {
+            "description": "Unsupported media type."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "recordMonthlyBillPayment",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bill_id",
+                  "payment_reference"
+                ],
+                "properties": {
+                  "bill_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "payment_reference": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recorded a payment already received outside the appliance."
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "The bill is unavailable or another payment reference is already recorded."
+          },
+          "413": {
+            "description": "Request too large."
+          },
+          "415": {
+            "description": "Unsupported media type."
+          },
+          "503": {
+            "description": "Billing dependency unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/monthly-fee/schedules": {
+      "parameters": [
+        {
+          "name": "provider_id",
+          "in": "query",
+          "description": "Required for Internal Provider billing.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "zonity_id",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listMonthlyBillSchedules",
+        "description": "Lists the billing schedules for the selected Zonity. Admins can request the active member roster to edit recipient selections.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roster",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Schedule list and editing access.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyFeeScheduleView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid schedule details or recipients."
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Schedule, recipients or permissions changed."
+          },
+          "503": {
+            "description": "Billing dependency unavailable."
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMonthlyBillSchedule",
+        "description": "Saves a named bill and its selected recipients. Bills that start in the current month, or on today's date for weekly intervals, issue immediately.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "request_id"
+                    ],
+                    "properties": {
+                      "request_id": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{32}$"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Schedule saved."
+          },
+          "400": {
+            "description": "Invalid schedule details or recipients."
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Schedule, recipients or permissions changed."
+          },
+          "503": {
+            "description": "Billing dependency unavailable."
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/monthly-fee/schedules/{id}": {
+      "parameters": [
+        {
+          "name": "provider_id",
+          "in": "query",
+          "description": "Required for Internal Provider billing.",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "zonity_id",
+          "in": "query",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      ],
+      "put": {
+        "operationId": "updateMonthlyBillSchedule",
+        "description": "Updates unissued occurrences and checks the current schedule version. The first billing period is fixed after issuance.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "version"
+                    ],
+                    "properties": {
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Schedule updated."
+          },
+          "400": {
+            "description": "Invalid schedule details or recipients."
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Schedule, recipients or permissions changed."
+          },
+          "503": {
+            "description": "Billing dependency unavailable."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMonthlyBillSchedule",
+        "description": "Removes the schedule and stops future issuance. Issued bills remain visible.",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Schedule deleted."
+          },
+          "400": {
+            "description": "Invalid schedule details or recipients."
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Schedule, recipients or permissions changed."
+          },
+          "503": {
+            "description": "Billing dependency unavailable."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "customerSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-app_session"
+      },
+      "providerSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-provider_session"
+      }
+    },
+    "schemas": {
+      "MonthlyFeeCustomerPage": {
+        "type": "object",
+        "required": [
+          "bills",
+          "due_count"
+        ],
+        "properties": {
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeBill"
+            }
+          },
+          "due_count": {
+            "type": "integer"
+          },
+          "next_cursor": {
+            "type": "integer"
+          }
+        }
+      },
+      "MonthlyFeeBill": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "month",
+          "due_date",
+          "amount_minor",
+          "description",
+          "provider_name",
+          "zonity_name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/BillFrequency"
+          },
+          "month": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "description": "Amount in paise."
+          },
+          "description": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "zonity_name": {
+            "type": "string"
+          },
+          "paid_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payment_reference": {
+            "type": "string"
+          },
+          "phone_suffix": {
+            "type": "string"
+          },
+          "member_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "instance"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "field",
+                "message"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "MonthlyFeeProviderView": {
+        "type": "object",
+        "required": [
+          "zonities",
+          "can_issue",
+          "can_record",
+          "recipients",
+          "revision",
+          "bills"
+        ],
+        "properties": {
+          "zonities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeZonity"
+            }
+          },
+          "can_issue": {
+            "type": "boolean"
+          },
+          "can_record": {
+            "type": "boolean"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeRecipient"
+            }
+          },
+          "revision": {
+            "type": "string"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeBill"
+            }
+          }
+        }
+      },
+      "MonthlyFeeZonity": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "active"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MonthlyFeeRecipient": {
+        "type": "object",
+        "required": [
+          "id",
+          "phone_suffix",
+          "excluded"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone_suffix": {
+            "type": "string"
+          },
+          "excluded": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MonthlyFeeScheduleInput": {
+        "type": "object",
+        "required": [
+          "amount_minor",
+          "recipient_ids"
+        ],
+        "anyOf": [
+          { "required": ["name"] },
+          { "required": ["description"] }
+        ],
+        "oneOf": [
+          {
+            "required": ["frequency", "start_date", "end_date"],
+            "properties": { "frequency": { "enum": ["weekly", "fortnightly"] } },
+            "not": { "anyOf": [{ "required": ["start_month"] }, { "required": ["end_month"] }, { "required": ["due_day"] }] }
+          },
+          {
+            "required": ["start_month", "due_day"],
+            "properties": { "frequency": { "const": "once" } },
+            "not": { "anyOf": [{ "required": ["start_date"] }, { "required": ["end_date"] }, { "required": ["end_month"] }] }
+          },
+          {
+            "required": ["start_month", "end_month", "due_day"],
+            "properties": { "frequency": { "enum": ["monthly", "quarterly", "yearly"] } },
+            "not": { "anyOf": [{ "required": ["start_date"] }, { "required": ["end_date"] }] }
+          }
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Alternate field accepted for the bill name.",
+            "deprecated": true
+          },
+          "frequency": {
+            "$ref": "#/components/schemas/BillFrequency"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000,
+            "description": "Amount per member in paise."
+          },
+          "start_month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$"
+          },
+          "end_month": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "description": "Inclusive last month for calendar-month recurrences."
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "description": "First issue and due date for weekly or two-week recurrences."
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive last date for weekly or two-week recurrences."
+          },
+          "due_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "Days beyond the end of a month use that month's last day."
+          },
+          "recipient_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 2000,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MonthlyFeeSchedule": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "frequency",
+              "version",
+              "started"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "started": {
+                "type": "boolean"
+              },
+              "next_month": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}$"
+              },
+              "next_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        ]
+      },
+      "BillFrequency": {
+        "type": "string",
+        "enum": ["once", "weekly", "fortnightly", "monthly", "quarterly", "yearly"]
+      },
+      "MonthlyFeeScheduleView": {
+        "type": "object",
+        "required": [
+          "schedules",
+          "can_save"
+        ],
+        "properties": {
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFeeSchedule"
+            }
+          },
+          "can_save": {
+            "type": "boolean"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "phone_suffix"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "phone_suffix": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Authentication required.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Permission denied.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}
