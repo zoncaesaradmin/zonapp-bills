@@ -2,7 +2,7 @@ const provider = location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
 const workspace = provider ? "/provider" : "/app";
 const auth = provider ? "/api/provider/v1/auth/session" : "/api/app/v1/auth/session";
-const endpoint = `/api/${audience}/v1/applications/monthly-fee/bills`;
+const endpoint = `/api/${audience}/v1/applications/bills/bills`;
 const legacyFixture = location.hostname === "127.0.0.1" && new URLSearchParams(location.search).get("fixture") === "1";
 const status = document.querySelector("#status");
 const content = document.querySelector("#content");
@@ -156,7 +156,7 @@ async function providerScreen(workType, fixture) {
   await loadZonity();
 }
 
-const scheduleEndpoint = "/api/provider/v1/applications/monthly-fee/schedules";
+const scheduleEndpoint = "/api/provider/v1/applications/bills/schedules";
 const monthFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" });
 const dateFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 

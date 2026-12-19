@@ -11,7 +11,7 @@ import (
 )
 
 func TestProviderChecksGatewayIdentityBeforeUsingBillingContext(t *testing.T) {
-	const path = "/api/provider/v1/applications/monthly-fee/bills?provider_id=provider-a"
+	const path = "/api/provider/v1/applications/bills/bills?provider_id=provider-a"
 	service := &Service{providerContext: func(r *http.Request, _ string) (ProviderContext, error) {
 		return ProviderContext{
 			App: Slug, ProviderType: "internal", User: "provider-user", Method: r.Method, Account: "another-account", Provider: "provider-a",
@@ -50,7 +50,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	const member = "11111111111111111111111111111111"
 	const stranger = "22222222222222222222222222222222"
 	const account = "account-a"
-	const path = "/api/provider/v1/applications/monthly-fee/bills?zonity_id=" + zone
+	const path = "/api/provider/v1/applications/bills/bills?zonity_id=" + zone
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	call(http.MethodPost, path, "provider", "office-admin", issue, http.StatusConflict)
 	call(http.MethodGet, strings.Replace(path, zone, "other-zonity", 1)+"&month=2026-12", "provider", "office-admin", "", http.StatusForbidden)
 	call(http.MethodGet, path+"&provider_id=legacy-provider", "provider", "office-admin", "", http.StatusForbidden)
-	const personalPath = "/api/customer/v1/applications/monthly-fee/bills"
+	const personalPath = "/api/customer/v1/applications/bills/bills"
 	var customer customerView
 	data := call(http.MethodGet, personalPath, "customer", member, "", http.StatusOK)
 	if err := json.Unmarshal(data.Body.Bytes(), &customer); err != nil || len(customer.Bills) != 1 || customer.Due != 1 {
@@ -140,7 +140,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	if err := json.Unmarshal(data.Body.Bytes(), &customer); err != nil || len(customer.Bills) != 1 || customer.Bills[0].PaidAt == nil || customer.Due != 0 {
 		t.Fatalf("payment does not appear on member bill: %s, %v", data.Body, err)
 	}
-	const schedulesPath = "/api/provider/v1/applications/monthly-fee/schedules"
+	const schedulesPath = "/api/provider/v1/applications/bills/schedules"
 	const zonityQuery = "?zonity_id=" + zone
 	roster := call(http.MethodGet, schedulesPath+zonityQuery+"&roster=1", "provider", "office-admin", "", http.StatusOK)
 	var view scheduleView

@@ -18,7 +18,7 @@ import (
 //go:embed schema.sql
 var schema string
 
-const Slug = "monthly-fee"
+const Slug = "bills"
 
 var zoneID = regexp.MustCompile(`^[A-Za-z0-9_-]{2,128}$`)
 var memberID = regexp.MustCompile(`^[0-9a-f-]{32,36}$`)
@@ -93,8 +93,8 @@ func monthDate(month string) (string, error) {
 }
 
 func (s *Service) zonities(ctx context.Context, scope Scope) ([]Zonity, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT zonity_id,zonity_name FROM monthly_fee_batches
-		WHERE account_id=?1 AND provider_id=?2 AND id IN (SELECT max(id) FROM monthly_fee_batches WHERE account_id=?1 AND provider_id=?2 GROUP BY zonity_id)`, scope.Account, scope.Provider)
+	rows, err := s.db.QueryContext(ctx, `SELECT zonity_id,zonity_name FROM bills_batches
+		WHERE account_id=?1 AND provider_id=?2 AND id IN (SELECT max(id) FROM bills_batches WHERE account_id=?1 AND provider_id=?2 GROUP BY zonity_id)`, scope.Account, scope.Provider)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (s *Service) zonities(ctx context.Context, scope Scope) ([]Zonity, error) {
 }
 
 const billColumns = `r.id,substr(b.month,1,7),b.due_date,b.amount_minor,b.description,b.provider_name,b.zonity_name,r.paid_at,r.payment_reference,COALESCE(b.frequency,'')`
-const billFrom = ` FROM monthly_fee_bills r JOIN monthly_fee_batches b ON b.id=r.batch_id AND b.account_id=r.account_id `
+const billFrom = ` FROM bills r JOIN bills_batches b ON b.id=r.batch_id AND b.account_id=r.account_id `
 
 func (s *Service) bills(ctx context.Context, query string, staff bool, args ...any) ([]Bill, error) {
 	fields := billColumns
@@ -167,7 +167,7 @@ type billingSelection struct {
 
 func (s *Service) recipients(ctx context.Context, q queryer, scope Scope, zone, period string) (billingSelection, error) {
 	roster := scope.Roster
-	rows, err := q.QueryContext(ctx, `SELECT user_id FROM monthly_fee_exclusions
+	rows, err := q.QueryContext(ctx, `SELECT user_id FROM bills_exclusions
 		WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3`, scope.Account, scope.Provider, zone)
 	if err != nil {
 		return billingSelection{}, err
@@ -216,7 +216,7 @@ func (s *Service) Preview(ctx context.Context, scope Scope, zone, month string, 
 	if !hasLink || linked.ID != zone {
 		// Explicit reads of a former Zonity can still access its issued bills.
 		var historical bool
-		err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM monthly_fee_batches WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3)`,
+		err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM bills_batches WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3)`,
 			scope.Account, scope.Provider, zone).Scan(&historical)
 		if err == nil && !historical {
 			err = ErrNotFound
@@ -269,7 +269,7 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 		return ErrForbidden
 	}
 	var issued bool
-	err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM monthly_fee_batches
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM bills_batches
 		WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3 AND month=?4 AND schedule_id IS NULL)`,
 		scope.Account, scope.Provider, zone.ID, period).Scan(&issued)
 	if err != nil {
@@ -305,7 +305,7 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 		return ErrInvalid
 	}
 	var batch int64
-	err = tx.QueryRowContext(ctx, `INSERT INTO monthly_fee_batches(account_id,provider_id,zonity_id,zonity_name,provider_name,month,due_date,amount_minor,description,issued_by)
+	err = tx.QueryRowContext(ctx, `INSERT INTO bills_batches(account_id,provider_id,zonity_id,zonity_name,provider_name,month,due_date,amount_minor,description,issued_by)
 		VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10) ON CONFLICT(account_id,zonity_id,month) WHERE schedule_id IS NULL DO NOTHING RETURNING id`,
 		scope.Account, scope.Provider, zone.ID, selection.zonityName, providerName, period, input.DueDate, input.Amount, input.Description, actor).Scan(&batch)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -315,17 +315,17 @@ func (s *Service) Issue(ctx context.Context, scope Scope, actor, providerName st
 		return err
 	}
 	for _, id := range included {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM monthly_fee_exclusions WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3 AND user_id=?4`, scope.Account, scope.Provider, zone.ID, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM bills_exclusions WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3 AND user_id=?4`, scope.Account, scope.Provider, zone.ID, id); err != nil {
 			return err
 		}
 	}
 	for _, id := range excluded {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO monthly_fee_exclusions(account_id,provider_id,zonity_id,user_id) VALUES (?1,?2,?3,?4) ON CONFLICT DO NOTHING`, scope.Account, scope.Provider, zone.ID, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO bills_exclusions(account_id,provider_id,zonity_id,user_id) VALUES (?1,?2,?3,?4) ON CONFLICT DO NOTHING`, scope.Account, scope.Provider, zone.ID, id); err != nil {
 			return err
 		}
 	}
 	for index, id := range payers {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO monthly_fee_bills(batch_id,account_id,user_id,phone_suffix) VALUES (?1,?2,?3,?4)`, batch, scope.Account, id, suffixes[index]); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO bills(batch_id,account_id,user_id,phone_suffix) VALUES (?1,?2,?3,?4)`, batch, scope.Account, id, suffixes[index]); err != nil {
 			return err
 		}
 	}
@@ -338,11 +338,11 @@ func (s *Service) RecordPayment(ctx context.Context, scope Scope, actor string, 
 		return ErrInvalid
 	}
 	var recorded int64
-	err := s.db.QueryRowContext(ctx, `UPDATE monthly_fee_bills
+	err := s.db.QueryRowContext(ctx, `UPDATE bills
 		SET paid_at=COALESCE(paid_at,CURRENT_TIMESTAMP), recorded_by=COALESCE(recorded_by,?4),
 		payment_reference=COALESCE(payment_reference,?5)
 		WHERE id=?3 AND account_id=?1 AND batch_id IN (
-			SELECT id FROM monthly_fee_batches WHERE account_id=?1 AND provider_id=?2
+			SELECT id FROM bills_batches WHERE account_id=?1 AND provider_id=?2
 		) AND (paid_at IS NULL OR payment_reference=?5)
 		RETURNING id`, scope.Account, scope.Provider, id, actor, ref).Scan(&recorded)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -2,18 +2,18 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bills",
-    "version": "0.1.6"
+    "version": "0.1.8"
   },
   "x-application": {
     "apiVersion": "zon.app/v1",
-    "id": "monthly-fee",
+    "id": "bills",
     "audiences": ["customer", "provider"],
     "runAsUser": 12003
   },
   "paths": {
-    "/api/customer/v1/applications/monthly-fee/bills": {
+    "/api/customer/v1/applications/bills/bills": {
       "get": {
-        "operationId": "listCustomerMonthlyBills",
+        "operationId": "listCustomerBills",
         "security": [
           {
             "customerSession": []
@@ -35,7 +35,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MonthlyFeeCustomerPage"
+                  "$ref": "#/components/schemas/BillsCustomerPage"
                 }
               }
             }
@@ -69,7 +69,7 @@
         }
       }
     },
-    "/api/provider/v1/applications/monthly-fee/bills": {
+    "/api/provider/v1/applications/bills/bills": {
       "parameters": [
         {
           "name": "provider_id",
@@ -85,7 +85,7 @@
         }
       ],
       "get": {
-        "operationId": "getProviderMonthlyBilling",
+        "operationId": "getProviderBills",
         "description": "Reviews the bills issued in the selected month and supports manual issuance previews.",
         "security": [
           {
@@ -119,7 +119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MonthlyFeeProviderView"
+                  "$ref": "#/components/schemas/BillsProviderView"
                 }
               }
             }
@@ -166,7 +166,7 @@
         }
       },
       "post": {
-        "operationId": "issueMonthlyBills",
+        "operationId": "issueBills",
         "description": "Issues bills for the selected Zonity using a current administrative grant.",
         "security": [
           {
@@ -280,7 +280,7 @@
         }
       },
       "patch": {
-        "operationId": "recordMonthlyBillPayment",
+        "operationId": "recordBillPayment",
         "security": [
           {
             "providerSession": []
@@ -353,7 +353,7 @@
         }
       }
     },
-    "/api/provider/v1/applications/monthly-fee/schedules": {
+    "/api/provider/v1/applications/bills/schedules": {
       "parameters": [
         {
           "name": "provider_id",
@@ -373,7 +373,7 @@
         }
       ],
       "get": {
-        "operationId": "listMonthlyBillSchedules",
+        "operationId": "listBillSchedules",
         "description": "Lists the billing schedules for the selected Zonity. Admins can request the active member roster to edit recipient selections.",
         "security": [
           {
@@ -398,7 +398,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MonthlyFeeScheduleView"
+                  "$ref": "#/components/schemas/BillsScheduleView"
                 }
               }
             }
@@ -418,7 +418,7 @@
         }
       },
       "post": {
-        "operationId": "createMonthlyBillSchedule",
+        "operationId": "createBillSchedule",
         "description": "Saves a named bill and its selected recipients. Bills that start in the current month, or on today's date for weekly intervals, issue immediately.",
         "security": [
           {
@@ -432,7 +432,7 @@
               "schema": {
                 "allOf": [
                   {
-                    "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+                    "$ref": "#/components/schemas/BillsScheduleInput"
                   },
                   {
                     "type": "object",
@@ -470,7 +470,7 @@
         }
       }
     },
-    "/api/provider/v1/applications/monthly-fee/schedules/{id}": {
+    "/api/provider/v1/applications/bills/schedules/{id}": {
       "parameters": [
         {
           "name": "provider_id",
@@ -499,7 +499,7 @@
         }
       ],
       "put": {
-        "operationId": "updateMonthlyBillSchedule",
+        "operationId": "updateBillSchedule",
         "description": "Updates unissued occurrences and checks the current schedule version. The first billing period is fixed after issuance.",
         "security": [
           {
@@ -513,7 +513,7 @@
               "schema": {
                 "allOf": [
                   {
-                    "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+                    "$ref": "#/components/schemas/BillsScheduleInput"
                   },
                   {
                     "type": "object",
@@ -551,7 +551,7 @@
         }
       },
       "delete": {
-        "operationId": "deleteMonthlyBillSchedule",
+        "operationId": "deleteBillSchedule",
         "description": "Removes the schedule and stops future issuance. Issued bills remain visible.",
         "security": [
           {
@@ -603,7 +603,7 @@
       }
     },
     "schemas": {
-      "MonthlyFeeCustomerPage": {
+      "BillsCustomerPage": {
         "type": "object",
         "required": [
           "bills",
@@ -613,7 +613,7 @@
           "bills": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MonthlyFeeBill"
+              "$ref": "#/components/schemas/IssuedBill"
             }
           },
           "due_count": {
@@ -624,7 +624,7 @@
           }
         }
       },
-      "MonthlyFeeBill": {
+      "IssuedBill": {
         "type": "object",
         "required": [
           "id",
@@ -732,7 +732,7 @@
           }
         }
       },
-      "MonthlyFeeProviderView": {
+      "BillsProviderView": {
         "type": "object",
         "required": [
           "zonities",
@@ -746,7 +746,7 @@
           "zonities": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MonthlyFeeZonity"
+              "$ref": "#/components/schemas/BillsZonity"
             }
           },
           "can_issue": {
@@ -758,7 +758,7 @@
           "recipients": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MonthlyFeeRecipient"
+              "$ref": "#/components/schemas/BillsRecipient"
             }
           },
           "revision": {
@@ -767,12 +767,12 @@
           "bills": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MonthlyFeeBill"
+              "$ref": "#/components/schemas/IssuedBill"
             }
           }
         }
       },
-      "MonthlyFeeZonity": {
+      "BillsZonity": {
         "type": "object",
         "required": [
           "id",
@@ -791,7 +791,7 @@
           }
         }
       },
-      "MonthlyFeeRecipient": {
+      "BillsRecipient": {
         "type": "object",
         "required": [
           "id",
@@ -810,7 +810,7 @@
           }
         }
       },
-      "MonthlyFeeScheduleInput": {
+      "BillsScheduleInput": {
         "type": "object",
         "required": [
           "amount_minor",
@@ -895,10 +895,10 @@
           }
         }
       },
-      "MonthlyFeeSchedule": {
+      "BillsSchedule": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/MonthlyFeeScheduleInput"
+            "$ref": "#/components/schemas/BillsScheduleInput"
           },
           {
             "type": "object",
@@ -937,7 +937,7 @@
         "type": "string",
         "enum": ["once", "weekly", "fortnightly", "monthly", "quarterly", "yearly"]
       },
-      "MonthlyFeeScheduleView": {
+      "BillsScheduleView": {
         "type": "object",
         "required": [
           "schedules",
@@ -947,7 +947,7 @@
           "schedules": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MonthlyFeeSchedule"
+              "$ref": "#/components/schemas/BillsSchedule"
             }
           },
           "can_save": {

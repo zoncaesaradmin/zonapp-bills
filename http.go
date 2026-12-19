@@ -21,10 +21,12 @@ type Service struct {
 }
 
 func (s *Service) register(mux *http.ServeMux) {
-	mux.HandleFunc("/api/customer/v1/applications/monthly-fee/bills", s.customer)
-	mux.HandleFunc("/api/provider/v1/applications/monthly-fee/bills", s.provider)
-	mux.HandleFunc("/api/provider/v1/applications/monthly-fee/schedules", s.scheduleCollection)
-	mux.HandleFunc("/api/provider/v1/applications/monthly-fee/schedules/{id}", s.scheduleResource)
+	const customerAPI = "/api/customer/v1/applications/" + Slug
+	const providerAPI = "/api/provider/v1/applications/" + Slug
+	mux.HandleFunc(customerAPI+"/bills", s.customer)
+	mux.HandleFunc(providerAPI+"/bills", s.provider)
+	mux.HandleFunc(providerAPI+"/schedules", s.scheduleCollection)
+	mux.HandleFunc(providerAPI+"/schedules/{id}", s.scheduleResource)
 }
 
 func writeProblem(w http.ResponseWriter, _ *http.Request, status int, detail string) {
@@ -405,7 +407,7 @@ func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
 		out.Bills = out.Bills[:30]
 		out.Next = out.Bills[29].ID
 	}
-	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM monthly_fee_bills WHERE account_id=?1 AND user_id=?2 AND paid_at IS NULL`, principal.AccountID, principal.UserID).Scan(&out.Due)
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM bills WHERE account_id=?1 AND user_id=?2 AND paid_at IS NULL`, principal.AccountID, principal.UserID).Scan(&out.Due)
 	if err != nil {
 		problem(w, r, err)
 		return

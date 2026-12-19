@@ -78,6 +78,6 @@ existing billing route. That route still uses a linked provider
 administrator and enabled offering participation.
 
 - Zonity Admin Team workspace `/provider/office`
-- Work mini-app screen `/provider/mini-apps/monthly-fee/`
-- Customer mini-app screen `/app/mini-apps/monthly-fee/`
+- Work mini-app screen `/provider/mini-apps/bills/`
+- Customer mini-app screen `/app/mini-apps/bills/`
 - [App metadata and API contract](openapi.json)

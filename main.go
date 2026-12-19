@@ -33,7 +33,7 @@ func main() {
 	if data == "" {
 		data = "/var/lib/zon-app"
 	}
-	db, err := sql.Open("sqlite", filepath.Join(data, "monthly-bills.sqlite")+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", filepath.Join(data, "bills.sqlite")+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	if err != nil {
 		log.Fatal("open billing store: ", err)
 	}
@@ -73,7 +73,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, prefix := range []string{"/app/mini-apps/monthly-fee/", "/provider/mini-apps/monthly-fee/"} {
+	for _, prefix := range []string{"/app/mini-apps/" + Slug + "/", "/provider/mini-apps/" + Slug + "/"} {
 		mux.Handle("GET "+prefix, http.StripPrefix(prefix, http.FileServer(http.FS(web))))
 	}
 	sdk.RegisterHealth(mux, func(ctx context.Context) error {
@@ -85,7 +85,7 @@ func main() {
 	defer cancel()
 	server.RegisterOnShutdown(cancel)
 	go service.runSchedules(ctx)
-	slog.Info("monthly_bills_listening", "address", server.Addr)
+	slog.Info("bills_listening", "address", server.Addr)
 	log.Fatal(server.ListenAndServe())
 }
 
