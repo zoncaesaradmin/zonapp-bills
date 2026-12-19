@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bills",
-    "version": "0.1.11"
+    "version": "0.1.12"
   },
   "x-application": {
     "apiVersion": "zon.app/v1",
