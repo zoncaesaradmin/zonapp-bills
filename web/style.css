@@ -7,7 +7,7 @@
   --zonapp-page-gutter: clamp(1.25rem, 4vw, 2.5rem);
 }
 body { margin: 0; }
-main { max-width: var(--zonapp-content-width); margin: 0 auto; padding: var(--zonapp-page-gutter); }
+main { max-width: var(--zonapp-content-width); margin: 0 auto; padding: .5rem var(--zonapp-page-gutter) var(--zonapp-page-gutter); }
 h1 { margin: 0; font-size: var(--workspace-type-page-title); }
 h2 { margin-top: 1.75rem; }
 h3, article p { margin: 0 0 .35rem; overflow-wrap: anywhere; }

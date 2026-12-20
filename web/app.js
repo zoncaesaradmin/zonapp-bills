@@ -9,7 +9,10 @@ const legacyFixture = location.hostname === "127.0.0.1" && new URLSearchParams(l
 const status = document.querySelector("#status");
 const content = document.querySelector("#content");
 const sign = document.querySelector("#sign");
-const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), { backHref: workspace });
+const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), {
+  backHref: workspace,
+  title: document.querySelector("h1")
+});
 
 function element(tag, text, properties = {}) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -92,7 +95,7 @@ async function providerScreen(workType, fixture) {
   let providerID;
   let providerRole;
   if (office) {
-    header.setBack("/provider/office", "Back to Admin Team");
+    header.setBack("/provider/office");
     zones = (await request("/api/provider/v1/office")).zonities;
     if (!zones.length) {
       content.append(element("p", "You need a Zonity Admin Team assignment to manage bills."));
@@ -158,7 +161,7 @@ async function providerScreen(workType, fixture) {
     header.setContext(office ? selected?.role : providerRole, selected?.name);
     if (office) {
       const back = selected ? `/provider/office?${new URLSearchParams({ zonity_id: selected.id })}` : "/provider/office";
-      header.setBack(back, "Back to Admin Team");
+      header.setBack(back);
     }
     if (!selected) return;
     const zonity = selected.id;
