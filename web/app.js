@@ -54,12 +54,12 @@ const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "
 const frequencyLabels = {
   once: "Once", weekly: "Weekly", fortnightly: "Every two weeks", monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly"
 };
-function billCard(bill, showProvider = true) {
+function billCard(bill, attribution) {
   const card = element("article");
   const frequency = frequencyLabels[bill.frequency];
   card.append(
     element("h3", bill.name || bill.description),
-    element("p", showProvider ? `${bill.provider_name} · ${bill.zonity_name}` : bill.zonity_name),
+    element("p", attribution),
     element("p", `${frequency ? `${frequency} · ` : ""}Due ${bill.due_date}`),
     element("strong", currency.format(bill.amount_minor / 100)),
     element("p", bill.paid_at ? `Paid · Reference ${bill.payment_reference}` : "Payment due")
@@ -77,7 +77,7 @@ async function customerScreen() {
     const result = await request(cursor ? `${endpoint}?cursor=${cursor}` : endpoint);
     summary.textContent = `${result.due_count} ${result.due_count === 1 ? "bill" : "bills"} due`;
     if (!cursor && !result.bills.length) list.append(element("p", "Your issued bills will appear here."));
-    for (const bill of result.bills) list.append(billCard(bill));
+    for (const bill of result.bills) list.append(billCard(bill, bill.provider_name));
     cursor = result.next_cursor;
     more.hidden = !cursor;
   }
@@ -394,7 +394,8 @@ function providerHistory(panel, billingURL, showProvider) {
       return;
     }
     for (const bill of data.bills) {
-      const card = billCard(bill, showProvider);
+      const attribution = showProvider ? `${bill.provider_name} · ${bill.zonity_name}` : bill.zonity_name;
+      const card = billCard(bill, attribution);
       card.append(element("p", maskedPhone(bill.phone_suffix)));
       if (data.can_record && !bill.paid_at) {
         const payment = element("form");
