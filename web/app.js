@@ -1,4 +1,4 @@
-import { mountWorkspaceHeader } from "./workspace-header/header.js";
+import { createWorkspaceBack, mountWorkspaceHeader } from "./workspace-header/header.js";
 
 const provider = location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
@@ -18,6 +18,10 @@ function element(tag, text, properties = {}) {
   const node = Object.assign(document.createElement(tag), properties);
   if (text) node.textContent = text;
   return node;
+}
+
+function newID() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function request(path, method = "GET", data) {
@@ -60,9 +64,9 @@ const frequencyLabels = {
 function billCard(bill, attribution) {
   const card = element("article");
   const frequency = frequencyLabels[bill.frequency];
+  card.append(element("h3", bill.name || bill.description));
+  if (attribution) card.append(element("p", attribution));
   card.append(
-    element("h3", bill.name || bill.description),
-    element("p", attribution),
     element("p", `${frequency ? `${frequency} · ` : ""}Due ${bill.due_date}`),
     element("strong", currency.format(bill.amount_minor / 100)),
     element("p", bill.paid_at ? `Paid · Reference ${bill.payment_reference}` : "Payment due")
@@ -136,13 +140,25 @@ async function providerScreen(workType, fixture) {
     }
   }
 
-  const zone = field(content, "Zonity", "select", { required: true });
-  if (zones.length > 1) {
-    zone.append(element("option", "Choose a Zonity", { value: "", disabled: true, hidden: true }));
-  }
-  for (const item of zones) zone.append(element("option", item.name, { value: item.id }));
   const launchedZonity = launch.get("zonity_id");
-  zone.value = zones.length === 1 ? zones[0].id : zones.find(item => item.id === launchedZonity)?.id ?? "";
+  const initialZone = zones.length === 1 ? zones[0].id : zones.find(item => item.id === launchedZonity)?.id ?? "";
+  let currentZone = initialZone;
+  let scheduleNavigation;
+  let zonePicker;
+  if (zones.length > 1) {
+    const picker = field(content, "Zonity", "select", { required: true });
+    zonePicker = picker;
+    picker.append(element("option", "Choose a Zonity", { value: "", disabled: true, hidden: true }));
+    for (const item of zones) picker.append(element("option", item.name, { value: item.id }));
+    picker.value = initialZone;
+    picker.onchange = () => {
+      if (scheduleNavigation?.hasDraft() && !confirm("Discard unsaved bill schedule changes?")) {
+        picker.value = currentZone;
+        return;
+      }
+      return work(null, () => loadZonity(picker.value));
+    };
+  }
   const panels = element("div");
   content.append(panels);
 
@@ -155,10 +171,14 @@ async function providerScreen(workType, fixture) {
     return `${path}?${new URLSearchParams({ ...scope, ...params })}`;
   }
 
-  async function loadZonity() {
+  async function loadZonity(zoneID) {
+    currentZone = zoneID;
+    scheduleNavigation?.dispose();
+    scheduleNavigation = undefined;
     panels.replaceChildren();
-    const selected = zones.find(item => item.id === zone.value);
-    header.setContext(office ? selected?.role : providerRole, selected?.name);
+    const selected = zones.find(item => item.id === zoneID);
+    const role = selected && (office ? selected.role : providerRole);
+    header.setContext(role, zones.length === 1 ? selected?.name : undefined);
     if (office) {
       const back = selected ? `/provider/office?${new URLSearchParams({ zonity_id: selected.id })}` : "/provider/office";
       header.setBack(back);
@@ -170,10 +190,14 @@ async function providerScreen(workType, fixture) {
     panels.append(schedulesPanel, historyPanel);
     const refreshHistory = providerHistory(historyPanel, params => billingURL({ zonity_id: zonity, ...params }), office);
     const scheduleURL = (id, params) => scopedURL(`${scheduleEndpoint}${id ? `/${id}` : ""}`, { zonity_id: zonity, ...params });
-    await Promise.all([providerSchedules(schedulesPanel, scheduleURL, refreshHistory), refreshHistory()]);
+    try {
+      scheduleNavigation = providerSchedules(schedulesPanel, scheduleURL, refreshHistory, historyPanel, zonePicker);
+      await Promise.all([scheduleNavigation.load(), refreshHistory()]);
+    } catch (error) {
+      if (schedulesPanel.isConnected) throw error;
+    }
   }
-  zone.onchange = () => work(null, loadZonity);
-  await loadZonity();
+  await loadZonity(initialZone);
 }
 
 const scheduleEndpoint = "/api/provider/v1/applications/bills/schedules";
@@ -202,19 +226,62 @@ function maskedPhone(suffix) {
   return /^[0-9]{4}$/.test(suffix) ? `+91 XXXXXX ${suffix}` : "Phone unavailable";
 }
 
-async function providerSchedules(panel, scheduleURL, refreshHistory) {
+function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zonePicker) {
   const editor = element("div");
   const list = element("div");
   const heading = element("h2", "Bill schedules");
   const add = element("button", "Add bill", { type: "button" });
   panel.append(heading, add, editor, list);
   panel.hidden = true;
+  const drafts = new Map();
+  const navigation = new AbortController();
+  let current;
+  let mayEdit = false;
+  let opening = 0;
+
+  function showDraft(draft) {
+    const previous = current;
+    current = draft;
+    editor.replaceChildren();
+    heading.hidden = list.hidden = historyPanel.hidden = !!draft;
+    add.hidden = !!draft || !mayEdit;
+    if (zonePicker) zonePicker.disabled = !!draft;
+    if (draft) {
+      editor.append(draft.heading, draft.form);
+      draft.form.querySelector("input").focus();
+    } else if (previous) {
+      (previous.opener.isConnected ? previous.opener : add).focus();
+    }
+  }
+
+  function leaveEditor() {
+    if (current && history.state?.billSchedule === current.entry) history.back();
+  }
+
+  window.addEventListener("popstate", () => {
+    ++opening;
+    showDraft([...drafts.values()].find(draft => draft.entry === history.state?.billSchedule));
+  }, { signal: navigation.signal });
+  const hasDraft = () => [...drafts.values()].some(draft => draft.dirty);
+  window.addEventListener("beforeunload", event => {
+    if (hasDraft()) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  }, { signal: navigation.signal });
+
+  function enterEditor(draft, opener) {
+    draft.opener = opener;
+    history.pushState({ ...history.state, billSchedule: draft.entry }, "");
+    showDraft(draft);
+  }
 
   async function load() {
     const { schedules, can_save: canSave } = await request(scheduleURL());
     if (!panel.isConnected) return;
+    mayEdit = canSave;
     panel.hidden = !canSave && !schedules.length;
-    add.hidden = !canSave;
+    add.hidden = !!current || !canSave;
     list.replaceChildren();
     if (!schedules.length) list.append(element("p", "No bill schedules yet."));
     for (const schedule of schedules) {
@@ -240,7 +307,7 @@ async function providerSchedules(panel, scheduleURL, refreshHistory) {
         if (!confirm(`Delete “${name}”? Bills already issued will stay in history.`)) return;
         return work(remove, async () => {
           await request(scheduleURL(schedule.id, { version: schedule.version }), "DELETE");
-          editor.replaceChildren();
+          drafts.delete(schedule.id);
           await load();
           status.textContent = "Bill schedule deleted.";
           if (!add.hidden) add.focus();
@@ -253,25 +320,39 @@ async function providerSchedules(panel, scheduleURL, refreshHistory) {
   }
 
   async function openEditor(schedule, opener) {
+    const key = schedule?.id ?? "";
+    const requestID = ++opening;
+    const existing = drafts.get(key);
+    if (existing) {
+      enterEditor(existing, opener);
+      return;
+    }
     const { recipients = [], can_save: canSave } = await request(scheduleURL(undefined, { roster: 1 }));
-    if (!panel.isConnected) return;
+    if (!panel.isConnected || requestID !== opening) return;
     if (!canSave) throw new Error("You need billing access to save a schedule.");
     if (!recipients.length) throw new Error("This Zonity has no active members to bill.");
-    editor.replaceChildren(scheduleForm(schedule, recipients, async data => {
+    const draft = { entry: newID(), opener, dirty: false };
+    draft.heading = element("div", "", { className: "actions" });
+    draft.heading.append(createWorkspaceBack({ label: "Back to schedules", onBack: leaveEditor }),
+      element("h2", schedule ? "Edit bill schedule" : "Add bill"));
+    draft.form = scheduleForm(schedule, recipients, async data => {
       await request(scheduleURL(schedule?.id), schedule ? "PUT" : "POST", data);
-      editor.replaceChildren();
+      drafts.delete(key);
+      if (current === draft) leaveEditor();
       status.textContent = schedule ? "Bill schedule updated." : "Bill schedule created.";
       await Promise.all([load(), refreshHistory()]);
-      add.focus();
     }, () => {
-      editor.replaceChildren();
-      opener.focus();
-    }));
-    editor.querySelector("input").focus();
+      if (draft.dirty && !confirm("Discard unsaved bill schedule changes?")) return;
+      drafts.delete(key);
+      leaveEditor();
+    });
+    draft.form.addEventListener("input", () => { draft.dirty = true; });
+    drafts.set(key, draft);
+    enterEditor(draft, opener);
   }
 
   add.onclick = () => work(add, () => openEditor(null, add));
-  await load();
+  return { load, hasDraft, dispose: () => navigation.abort() };
 }
 
 function scheduleForm(schedule, recipients, save, cancel) {
@@ -368,12 +449,19 @@ function scheduleForm(schedule, recipients, save, cancel) {
       if (issuesToday && !confirm(`Save “${data.name}” and issue its first bill to ${ids.length} ${ids.length === 1 ? "member" : "members"}?`)) return;
       const serialized = JSON.stringify(data);
       if (serialized !== previousData) {
-        requestID = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+        requestID = newID();
         previousData = serialized;
       }
       data.request_id = requestID;
     }
-    return work(send, () => save(data));
+    return work(send, async () => {
+      form.inert = true;
+      try {
+        await save(data);
+      } finally {
+        form.inert = false;
+      }
+    });
   };
   return form;
 }
@@ -397,8 +485,7 @@ function providerHistory(panel, billingURL, showProvider) {
       return;
     }
     for (const bill of data.bills) {
-      const attribution = showProvider ? `${bill.provider_name} · ${bill.zonity_name}` : bill.zonity_name;
-      const card = billCard(bill, attribution);
+      const card = billCard(bill, showProvider ? bill.provider_name : undefined);
       card.append(element("p", maskedPhone(bill.phone_suffix)));
       if (data.can_record && !bill.paid_at) {
         const payment = element("form");

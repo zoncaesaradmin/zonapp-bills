@@ -72,6 +72,8 @@ An Admin signs in through the shared Provider login, selects a Zonity under
 **Zonity Admin Team**, and opens **Bills**. Admins configure billing
 schedules and choose recipients. Staff can record payments. Open the customer app
 with the recipient's phone number to see the bill and its payment status.
+**Back to schedules** keeps an unsaved editor draft available when that
+schedule is reopened in the same Zonity and page.
 
 During cutover, a candidate with Internal Provider enabled also supports its
 existing billing route. That route still uses a linked provider
