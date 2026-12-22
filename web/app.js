@@ -1,4 +1,4 @@
-import { createWorkspaceBack, mountWorkspaceHeader } from "./workspace-header/header.js";
+import { mountWorkspaceHeader, workspaceBackDestination } from "./workspace-header/header.js";
 
 const provider = location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
@@ -75,6 +75,13 @@ function billCard(bill, attribution) {
 }
 
 async function customerScreen() {
+  header.setPrevious(workspaceBackDestination({
+    "/app": "Back to dashboard",
+    "/app/": "Back to dashboard",
+    "/app/offerings": "Back to offerings",
+    "/app/offerings/": "Back to offerings",
+    "/app/offerings/bills": "Back to offering details"
+  }, { href: "/app", label: "Back to dashboard" }));
   const list = element("section");
   const summary = element("p");
   const more = element("button", "Load more", { type: "button", hidden: true });
@@ -245,6 +252,7 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
     editor.replaceChildren();
     heading.hidden = list.hidden = historyPanel.hidden = !!draft;
     add.hidden = !!draft || !mayEdit;
+    header.setPrevious(draft ? { label: "Back to schedules", onBack: leaveEditor } : undefined);
     if (zonePicker) zonePicker.disabled = !!draft;
     if (draft) {
       editor.append(draft.heading, draft.form);
@@ -332,9 +340,7 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
     if (!canSave) throw new Error("You need billing access to save a schedule.");
     if (!recipients.length) throw new Error("This Zonity has no active members to bill.");
     const draft = { entry: newID(), opener, dirty: false };
-    draft.heading = element("div", "", { className: "actions" });
-    draft.heading.append(createWorkspaceBack({ label: "Back to schedules", onBack: leaveEditor }),
-      element("h2", schedule ? "Edit bill schedule" : "Add bill"));
+    draft.heading = element("h2", schedule ? "Edit bill schedule" : "Add bill");
     draft.form = scheduleForm(schedule, recipients, async data => {
       await request(scheduleURL(schedule?.id), schedule ? "PUT" : "POST", data);
       drafts.delete(key);
@@ -516,6 +522,7 @@ function providerHistory(panel, billingURL, showProvider) {
 async function start() {
   content.replaceChildren();
   header.setBack(workspace);
+  header.setPrevious();
   header.setContext();
   const session = await request(auth);
   const fixture = session?.fixture || legacyFixture;
