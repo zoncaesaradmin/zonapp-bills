@@ -7,6 +7,8 @@ const auth = provider ? "/api/provider/v1/auth/session" : "/api/app/v1/auth/sess
 const endpoint = `/api/${audience}/v1/applications/bills/bills`;
 const legacyFixture = location.hostname === "127.0.0.1" && new URLSearchParams(location.search).get("fixture") === "1";
 const status = document.querySelector("#status");
+const pageProblem = document.querySelector("#problem");
+const pageRetry = document.querySelector("#retry");
 const content = document.querySelector("#content");
 const sign = document.querySelector("#sign");
 const header = mountWorkspaceHeader(document.querySelector("#workspace-header"), {
@@ -37,16 +39,71 @@ async function request(path, method = "GET", data) {
   return result;
 }
 
-async function work(button, action) {
+async function work(button, action, problem = pageProblem) {
+  if (button?.disabled) return;
   if (button) button.disabled = true;
   status.textContent = "";
+  problem.textContent = "";
   try {
     await action();
+    return true;
   } catch (error) {
-    status.textContent = error.message;
+    problem.textContent = error.message;
+    return false;
   } finally {
     if (button) button.disabled = false;
   }
+}
+
+function readFeedback(parent, label, load, focusTarget, blockWhileStale) {
+  const problem = element("p", "", { role: "alert" });
+  const retry = element("button", "Retry " + label, { type: "button", hidden: true });
+  parent.append(problem, retry);
+  let sequence = 0;
+  let loaded = false;
+  function setControlsBlocked(blocked) {
+    if (!blockWhileStale) return;
+    blockWhileStale.toggleAttribute("data-stale", blocked);
+    if (blocked) {
+      for (const control of blockWhileStale.querySelectorAll("button:enabled, input:enabled, select:enabled")) {
+        control.dataset.refreshDisabled = "";
+        control.disabled = true;
+      }
+    } else {
+      for (const control of blockWhileStale.querySelectorAll("[data-refresh-disabled]")) {
+        control.disabled = false;
+        delete control.dataset.refreshDisabled;
+      }
+    }
+  }
+  async function refresh(button) {
+    if (button?.getAttribute("aria-disabled") === "true") return;
+    const ticket = ++sequence;
+    if (button) button.setAttribute("aria-disabled", "true");
+    setControlsBlocked(true);
+    const current = () => ticket === sequence && parent.isConnected;
+    try {
+      await load(current);
+      if (!current()) return;
+      loaded = true;
+      setControlsBlocked(false);
+      if (document.activeElement === retry || (button?.hidden && document.activeElement === button)) focusTarget?.focus();
+      retry.hidden = true;
+      problem.textContent = "";
+    } catch (error) {
+      if (!current()) return;
+      problem.textContent = "Could not " + (loaded ? "refresh " : "load ") + label + ". " + error.message;
+      retry.hidden = false;
+      if (button?.hasAttribute("data-more")) {
+        if (document.activeElement === button) retry.focus();
+        button.hidden = true;
+      }
+    } finally {
+      if (button) button.removeAttribute("aria-disabled");
+    }
+  }
+  retry.onclick = () => refresh(retry);
+  return refresh;
 }
 
 function field(form, title, tag, attributes) {
@@ -83,20 +140,23 @@ async function customerScreen() {
     "/app/offerings/bills": "Back to details"
   }, { href: "/app", label: "Back to dashboard" }));
   const list = element("section");
-  const summary = element("p");
+  const summary = element("p", "", { tabIndex: -1 });
   const more = element("button", "Load more", { type: "button", hidden: true });
+  more.dataset.more = "";
   content.append(summary, list, more);
   let cursor = "";
-  async function load() {
+  async function load(current) {
     const result = await request(cursor ? `${endpoint}?cursor=${cursor}` : endpoint);
+    if (!current()) return;
     summary.textContent = `${result.due_count} ${result.due_count === 1 ? "bill" : "bills"} due`;
     if (!cursor && !result.bills.length) list.append(element("p", "Your issued bills will appear here."));
     for (const bill of result.bills) list.append(billCard(bill, bill.provider_name));
     cursor = result.next_cursor;
     more.hidden = !cursor;
   }
-  more.onclick = () => work(more, load);
-  await load();
+  const refresh = readFeedback(content, "bills", load, summary);
+  more.onclick = () => refresh(more);
+  await refresh();
 }
 
 async function providerScreen(workType, fixture) {
@@ -156,7 +216,9 @@ async function providerScreen(workType, fixture) {
     const picker = field(content, "Zonity", "select", { required: true });
     zonePicker = picker;
     picker.append(element("option", "Choose a Zonity", { value: "", disabled: true, hidden: true }));
-    for (const item of zones) picker.append(element("option", item.name, { value: item.id }));
+    for (const item of [...zones].sort((first, second) => first.name.localeCompare(second.name))) {
+      picker.append(element("option", item.name, { value: item.id }));
+    }
     picker.value = initialZone;
     picker.onchange = () => {
       if (scheduleNavigation?.hasDraft() && !confirm("Discard unsaved bill schedule changes?")) {
@@ -197,12 +259,8 @@ async function providerScreen(workType, fixture) {
     panels.append(schedulesPanel, historyPanel);
     const refreshHistory = providerHistory(historyPanel, params => billingURL({ zonity_id: zonity, ...params }), office);
     const scheduleURL = (id, params) => scopedURL(`${scheduleEndpoint}${id ? `/${id}` : ""}`, { zonity_id: zonity, ...params });
-    try {
-      scheduleNavigation = providerSchedules(schedulesPanel, scheduleURL, refreshHistory, historyPanel, zonePicker);
-      await Promise.all([scheduleNavigation.load(), refreshHistory()]);
-    } catch (error) {
-      if (schedulesPanel.isConnected) throw error;
-    }
+    scheduleNavigation = providerSchedules(schedulesPanel, scheduleURL, refreshHistory, historyPanel, zonePicker);
+    await Promise.all([scheduleNavigation.load(), refreshHistory()]);
   }
   await loadZonity(initialZone);
 }
@@ -236,10 +294,15 @@ function maskedPhone(suffix) {
 function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zonePicker) {
   const editor = element("div");
   const list = element("div");
-  const heading = element("h2", "Bill schedules");
-  const add = element("button", "Add bill", { type: "button" });
-  panel.append(heading, add, editor, list);
-  panel.hidden = true;
+  const heading = element("h2", "Bill schedules", { tabIndex: -1 });
+  const add = element("button", "Add bill", { type: "button", hidden: true });
+  const actionsGroup = element("div");
+  actionsGroup.append(add, list);
+  const openProblem = element("p", "", { role: "alert" });
+  actionsGroup.append(openProblem);
+  const recovery = element("div");
+  panel.append(heading, recovery, actionsGroup, editor);
+  const refresh = readFeedback(recovery, "bill schedules", load, heading, actionsGroup);
   const drafts = new Map();
   const navigation = new AbortController();
   let current;
@@ -250,7 +313,7 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
     const previous = current;
     current = draft;
     editor.replaceChildren();
-    heading.hidden = list.hidden = historyPanel.hidden = !!draft;
+    heading.hidden = actionsGroup.hidden = recovery.hidden = historyPanel.hidden = !!draft;
     add.hidden = !!draft || !mayEdit;
     header.setPrevious(draft ? { label: "Back to schedules", onBack: leaveEditor } : undefined);
     if (zonePicker) zonePicker.disabled = !!draft;
@@ -258,7 +321,8 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
       editor.append(draft.heading, draft.form);
       draft.form.querySelector("input").focus();
     } else if (previous) {
-      (previous.opener.isConnected ? previous.opener : add).focus();
+      const target = actionsGroup.hasAttribute("data-stale") ? heading : previous.opener.isConnected ? previous.opener : add;
+      target.focus();
     }
   }
 
@@ -284,9 +348,9 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
     showDraft(draft);
   }
 
-  async function load() {
+  async function load(currentView) {
     const { schedules, can_save: canSave } = await request(scheduleURL());
-    if (!panel.isConnected) return;
+    if (!currentView()) return;
     mayEdit = canSave;
     panel.hidden = !canSave && !schedules.length;
     add.hidden = !!current || !canSave;
@@ -305,9 +369,10 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
         element("p", `${dated ? "" : `Due day ${schedule.due_day} · `}${next ? `Next bill ${next}` : "Completed"}`)
       );
       const actions = element("div", "", { className: "actions" });
+      const problem = element("p", "", { role: "alert" });
       if (canSave) {
         const edit = element("button", "Edit", { type: "button", ariaLabel: `Edit ${name}` });
-        edit.onclick = () => work(edit, () => openEditor(schedule, edit));
+        edit.onclick = () => work(edit, () => openEditor(schedule, edit), problem);
         actions.append(edit);
       }
       const remove = element("button", "Delete", { type: "button", ariaLabel: `Delete ${name}` });
@@ -316,13 +381,14 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
         return work(remove, async () => {
           await request(scheduleURL(schedule.id, { version: schedule.version }), "DELETE");
           drafts.delete(schedule.id);
-          await load();
+          card.remove();
           status.textContent = "Bill schedule deleted.";
-          if (!add.hidden) add.focus();
-        });
+          heading.focus();
+          await refresh();
+        }, problem);
       };
       actions.append(remove);
-      card.append(actions);
+      card.append(actions, problem);
       list.append(card);
     }
   }
@@ -346,7 +412,7 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
       drafts.delete(key);
       if (current === draft) leaveEditor();
       status.textContent = schedule ? "Bill schedule updated." : "Bill schedule created.";
-      await Promise.all([load(), refreshHistory()]);
+      await Promise.all([refresh(), refreshHistory()]);
     }, () => {
       if (draft.dirty && !confirm("Discard unsaved bill schedule changes?")) return;
       drafts.delete(key);
@@ -357,8 +423,8 @@ function providerSchedules(panel, scheduleURL, refreshHistory, historyPanel, zon
     enterEditor(draft, opener);
   }
 
-  add.onclick = () => work(add, () => openEditor(null, add));
-  return { load, hasDraft, dispose: () => navigation.abort() };
+  add.onclick = () => work(add, () => openEditor(null, add), openProblem);
+  return { load: refresh, hasDraft, dispose: () => navigation.abort() };
 }
 
 function scheduleForm(schedule, recipients, save, cancel) {
@@ -426,14 +492,16 @@ function scheduleForm(schedule, recipients, save, cancel) {
   close.onclick = cancel;
   const actions = element("div", "", { className: "actions" });
   actions.append(send, close);
-  form.append(element("p", "Each bill goes to these recipients. Update the list by editing the schedule."), people, actions);
+  const problem = element("p", "", { role: "alert" });
+  form.append(element("p", "Each bill goes to these recipients. Update the list by editing the schedule."), people, actions, problem);
   let previousData;
   let requestID;
   form.onsubmit = event => {
     event.preventDefault();
     const ids = choices.filter(choice => choice.check.checked).map(choice => choice.id);
     if (!ids.length) {
-      status.textContent = "Select at least one recipient.";
+      problem.textContent = "Select at least one recipient.";
+      choices[0]?.check.focus();
       return;
     }
     const data = {
@@ -467,7 +535,7 @@ function scheduleForm(schedule, recipients, save, cancel) {
       } finally {
         form.inert = false;
       }
-    });
+    }, problem);
   };
   return form;
 }
@@ -478,13 +546,16 @@ function providerHistory(panel, billingURL, showProvider) {
   const view = element("button", "View month", { type: "submit" });
   controls.append(view);
   const result = element("div");
-  panel.append(element("h2", "Issued bills"), controls, result);
+  const heading = element("h2", "Issued bills", { tabIndex: -1 });
+  const recovery = element("div");
+  panel.append(heading, controls, recovery, result);
+  const refresh = readFeedback(recovery, "issued bills", load, heading, result);
 
-  async function load() {
+  async function load(current) {
     const period = month.value;
     if (!period) return;
     const data = await request(billingURL({ month: period, history: 1 }));
-    if (!panel.isConnected || month.value !== period) return;
+    if (!current() || month.value !== period) return;
     result.replaceChildren();
     if (!data.bills.length) {
       result.append(element("p", "There are no issued bills for this month."));
@@ -497,14 +568,21 @@ function providerHistory(panel, billingURL, showProvider) {
         const payment = element("form");
         const reference = field(payment, "Payment reference", "input", { required: true, maxLength: 100 });
         const record = element("button", "Record payment", { type: "submit" });
-        payment.append(record);
+        const problem = element("p", "", { role: "alert" });
+        payment.append(record, problem);
         payment.onsubmit = event => {
           event.preventDefault();
           return work(record, async () => {
-            await request(billingURL({}), "PATCH", { bill_id: bill.id, payment_reference: reference.value });
-            await load();
+            const receipt = reference.value.trim();
+            await request(billingURL({}), "PATCH", { bill_id: bill.id, payment_reference: receipt });
+            if (!card.isConnected) return;
+            const paid = billCard({ ...bill, paid_at: true, payment_reference: receipt }, showProvider ? bill.provider_name : undefined);
+            paid.append(element("p", maskedPhone(bill.phone_suffix)));
+            card.replaceWith(paid);
             status.textContent = "Payment recorded.";
-          });
+            heading.focus();
+            await refresh();
+          }, problem);
         };
         card.append(payment);
       }
@@ -514,9 +592,9 @@ function providerHistory(panel, billingURL, showProvider) {
   month.onchange = () => result.replaceChildren();
   controls.onsubmit = event => {
     event.preventDefault();
-    return work(view, load);
+    return refresh(view);
   };
-  return load;
+  return refresh;
 }
 
 async function start() {
@@ -533,10 +611,11 @@ async function start() {
       sign.onclick = () => work(sign, async () => {
         await request(`/_zon/fixture-session/${audience}`, "POST");
         sign.hidden = true;
-        await start();
+        await openApp();
       });
     } else {
-      content.append(element("a", `Sign in as ${audience}`, { href: `${workspace}/login` }));
+      const next = location.pathname + location.search + location.hash;
+      content.append(element("a", `Sign in as ${audience}`, { href: `${workspace}/login?${new URLSearchParams({ next })}` }));
     }
     return;
   }
@@ -544,4 +623,10 @@ async function start() {
   else await customerScreen();
 }
 
-work(null, start);
+async function openApp(button) {
+  const opened = await work(button, start);
+  if (opened && button) document.querySelector("h1").focus();
+  pageRetry.hidden = opened;
+}
+pageRetry.onclick = () => openApp(pageRetry);
+void openApp();

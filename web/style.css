@@ -14,7 +14,7 @@ h3, article p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
 a { color: var(--workspace-primary); }
 button, input, select { font: inherit; }
 button { border: 0; border-radius: .45rem; background: var(--workspace-primary); color: white; padding: .55rem 1rem; min-height: var(--workspace-touch-min); }
-button:disabled { opacity: .65; }
+button:disabled, button[aria-disabled="true"] { opacity: .65; }
 button:not(:disabled) { cursor: pointer; }
 article, form { background: var(--workspace-surface); border: 1px solid var(--workspace-border); border-radius: var(--workspace-radius); margin: .85rem 0; padding: 1rem; }
 article form { background: var(--workspace-bg); margin-bottom: 0; }
@@ -24,5 +24,6 @@ label { display: block; margin-block: 0 .75rem; }
 label input:not([type="checkbox"]), label select { display: block; width: min(100%, 23rem); min-height: 44px; box-sizing: border-box; border: 1px solid #8d9285; border-radius: .3rem; padding: .35rem; }
 input[type="checkbox"] { margin-inline-end: .5rem; }
 fieldset { margin: .5rem 0 1rem; max-height: 20rem; overflow: auto; border: 1px solid #d9dcd2; border-radius: .4rem; }
-#status:empty { display: none; }
-#status:not(:empty) { background: #eee6ea; padding: .65rem; border-radius: .4rem; }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[role="alert"]:empty { margin: 0; }
+[role="alert"]:not(:empty) { color: #90183c; overflow-wrap: anywhere; }

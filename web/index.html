@@ -11,8 +11,10 @@
 <body>
   <header id="workspace-header"></header>
   <main>
-    <h1>Bills</h1>
-    <p id="status" aria-live="polite"></p>
+    <h1 tabindex="-1">Bills</h1>
+    <p id="status" class="sr-only" role="status" aria-atomic="true"></p>
+    <p id="problem" role="alert"></p>
+    <button type="button" id="retry" hidden>Retry opening Bills</button>
     <button type="button" id="sign" hidden>Sign in for local testing</button>
     <section id="content"></section>
   </main>
