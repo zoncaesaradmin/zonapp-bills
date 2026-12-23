@@ -78,9 +78,9 @@ async function customerScreen() {
   header.setPrevious(workspaceBackDestination({
     "/app": "Back to dashboard",
     "/app/": "Back to dashboard",
-    "/app/offerings": "Back to offerings",
-    "/app/offerings/": "Back to offerings",
-    "/app/offerings/bills": "Back to offering details"
+    "/app/offerings": "Back to Explore",
+    "/app/offerings/": "Back to Explore",
+    "/app/offerings/bills": "Back to details"
   }, { href: "/app", label: "Back to dashboard" }));
   const list = element("section");
   const summary = element("p");
