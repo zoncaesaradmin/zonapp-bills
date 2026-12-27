@@ -152,7 +152,11 @@ async function customerScreen() {
     if (!current()) return;
     summary.textContent = `${result.due_count} ${result.due_count === 1 ? "bill" : "bills"} due`;
     if (!cursor && !result.bills.length) list.append(element("p", "Your issued bills will appear here."));
-    for (const bill of result.bills) list.append(billCard(bill, bill.provider_name));
+    for (const bill of result.bills) {
+      const card=billCard(bill,bill.provider_name);
+      if(result.payments_enabled && !bill.paid_at){const pay=element("button","Pay now",{type:"button"});pay.onclick=()=>work(pay,async()=>{const context=await request(endpoint.replace(/\/bills$/,"/payments/open"),"POST",{bill_id:bill.id});location.assign(`/app/payments?context_id=${encodeURIComponent(context.id)}`);});card.append(pay);}
+      list.append(card);
+    }
     cursor = result.next_cursor;
     more.hidden = !cursor;
   }
@@ -566,7 +570,9 @@ function providerHistory(panel, billingURL, showProvider) {
     for (const bill of data.bills) {
       const card = billCard(bill, showProvider ? bill.provider_name : undefined);
       card.append(element("p", maskedPhone(bill.phone_suffix)));
-      if (data.can_record && !bill.paid_at) {
+      if(data.payments_enabled){
+        const pay=element("button",bill.paid_at?"View payment":"Record or confirm payment",{type:"button"});pay.onclick=()=>work(pay,async()=>{const path=billingURL({}).replace(/\/bills\?/,"/payments/open?");const ctx=await request(path,"POST",{bill_id:bill.id});const params=new URLSearchParams(path.split("?")[1]);params.set("context_id",ctx.id);if(showProvider){params.set("payments","1");location.assign(`/provider/office?${params}`);}else{location.assign(`/provider/payments?${params}`);}});card.append(pay);
+      } else if (data.can_record && !bill.paid_at) {
         const payment = element("form");
         const reference = field(payment, "Payment reference", "input", { required: true, maxLength: 100 });
         const record = element("button", "Record payment", { type: "submit" });

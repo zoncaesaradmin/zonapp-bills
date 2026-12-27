@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bills",
-    "version": "0.1.20"
+    "version": "0.1.21"
   },
   "x-application": {
     "apiVersion": "zon.app/v1",
@@ -11,6 +11,1582 @@
     "runAsUser": 12003
   },
   "paths": {
+    "/api/provider/v1/applications/bills/payments/options": {
+      "get": {
+        "operationId": "billsProviderListPaymentOptions",
+        "summary": "List receiving options",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOption"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "billsProviderSavePaymentOption",
+        "summary": "Save receiving option",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOption"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentOptionInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts": {
+      "get": {
+        "operationId": "billsProviderListPaymentContexts",
+        "summary": "List collection requests",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentContext"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/credits": {
+      "get": {
+        "operationId": "billsProviderListPaymentCredits",
+        "summary": "List imported credits",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentCredit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "billsProviderImportPaymentCredits",
+        "summary": "Import incoming credit report",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentCredit"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentImportInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}": {
+      "get": {
+        "operationId": "billsProviderGetPaymentContext",
+        "summary": "Read collection request",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/record": {
+      "post": {
+        "operationId": "billsProviderRecordPaymentReceipt",
+        "summary": "Record provider payment receipt",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentRecordInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/confirm": {
+      "post": {
+        "operationId": "billsProviderConfirmPaymentReceipt",
+        "summary": "Confirm customer payment",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentConfirmInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/match": {
+      "post": {
+        "operationId": "billsProviderMatchPaymentCredit",
+        "summary": "Match incoming credit",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentCredit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentMatchInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/reverse": {
+      "post": {
+        "operationId": "billsProviderReversePaymentReceipt",
+        "summary": "Record payment reversal",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentReverseInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/history": {
+      "get": {
+        "operationId": "billsProviderGetPaymentHistory",
+        "summary": "Read payment audit history",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentEvent"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receipt_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/contexts/{context_id}/evidence": {
+      "get": {
+        "operationId": "billsProviderGetPaymentEvidence",
+        "summary": "Read payment screenshot",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful payment operation.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Payment request rejected or unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "context_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receipt_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/customer/v1/applications/bills/payments/open": {
+      "post": {
+        "operationId": "openCustomerBillPayment",
+        "summary": "Open a payment request for an issued bill",
+        "security": [
+          {
+            "customerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bill_id"
+                ],
+                "properties": {
+                  "bill_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment context.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bill."
+          },
+          "403": {
+            "description": "Access denied."
+          },
+          "404": {
+            "description": "Bill not found."
+          },
+          "503": {
+            "description": "Payments unavailable."
+          }
+        }
+      }
+    },
+    "/api/provider/v1/applications/bills/payments/open": {
+      "post": {
+        "operationId": "openProviderBillPayment",
+        "summary": "Open a payment request for an issued bill",
+        "security": [
+          {
+            "providerSession": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "bill_id"
+                ],
+                "properties": {
+                  "bill_id": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Payment context.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentContext"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bill."
+          },
+          "403": {
+            "description": "Access denied."
+          },
+          "404": {
+            "description": "Bill not found."
+          },
+          "503": {
+            "description": "Payments unavailable."
+          }
+        },
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "zonity_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/customer/v1/applications/bills/bills": {
       "get": {
         "operationId": "listCustomerBills",
@@ -603,6 +2179,737 @@
       }
     },
     "schemas": {
+      "PaymentOption": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "recipient_name",
+          "upi_id",
+          "apps",
+          "enabled",
+          "revision"
+        ]
+      },
+      "PaymentOptionInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "qr_image": {
+            "type": "string",
+            "description": "Base64-encoded QR image."
+          },
+          "inspect_only": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "recipient_name",
+          "upi_id",
+          "apps",
+          "enabled",
+          "revision"
+        ]
+      },
+      "PaymentPayable": {
+        "type": "object",
+        "properties": {
+          "payee_kind": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "office"
+            ]
+          },
+          "payee_id": {
+            "type": "string"
+          },
+          "app": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "due_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payee_kind",
+          "payee_id",
+          "app",
+          "business_ref",
+          "customer_id",
+          "purpose",
+          "payee_name",
+          "due_minor",
+          "partial"
+        ]
+      },
+      "PaymentContext": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "payee_kind": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "office"
+            ]
+          },
+          "payee_id": {
+            "type": "string"
+          },
+          "app": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "due_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "payee_kind",
+          "payee_id",
+          "app",
+          "business_ref",
+          "customer_id",
+          "purpose",
+          "payee_name",
+          "due_minor",
+          "partial"
+        ]
+      },
+      "PaymentReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "upi",
+              "external"
+            ]
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "reported",
+              "confirmed",
+              "reversed"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ]
+          },
+          "initiated_by": {
+            "type": "string"
+          },
+          "initiated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "confirmed_by": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_evidence": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "context_id",
+          "amount_minor",
+          "method",
+          "state",
+          "origin",
+          "initiated_by",
+          "initiated_at",
+          "has_evidence"
+        ]
+      },
+      "PaymentStartedReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "upi",
+              "external"
+            ]
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "reported",
+              "confirmed",
+              "reversed"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ]
+          },
+          "initiated_by": {
+            "type": "string"
+          },
+          "initiated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "confirmed_by": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_evidence": {
+            "type": "boolean"
+          },
+          "upi_uri": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "context_id",
+          "amount_minor",
+          "method",
+          "state",
+          "origin",
+          "initiated_by",
+          "initiated_at",
+          "has_evidence",
+          "upi_uri"
+        ]
+      },
+      "PaymentView": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/PaymentContext"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentOption"
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentReceipt"
+            }
+          }
+        },
+        "required": [
+          "context",
+          "options",
+          "receipts"
+        ]
+      },
+      "PaymentStartInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "key",
+          "option_id",
+          "amount_minor"
+        ]
+      },
+      "PaymentReportInput": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string",
+            "description": "Base64-encoded payment screenshot."
+          },
+          "image_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id"
+        ]
+      },
+      "PaymentRecordInput": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "upi",
+              "external"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "key",
+          "amount_minor",
+          "method"
+        ]
+      },
+      "PaymentConfirmInput": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "receipt_id"
+        ]
+      },
+      "PaymentMatchInput": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          },
+          "credit_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "credit_id"
+        ]
+      },
+      "PaymentReverseInput": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt_id"
+        ]
+      },
+      "PaymentCredit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "receipt_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "option_id",
+          "reference",
+          "amount_minor",
+          "received_at"
+        ]
+      },
+      "PaymentImportInput": {
+        "type": "object",
+        "properties": {
+          "option_id": {
+            "type": "string"
+          },
+          "csv": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "option_id",
+          "csv"
+        ]
+      },
+      "PaymentEvent": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "kind",
+          "actor",
+          "source",
+          "at"
+        ]
+      },
+      "WaterPaymentContextInput": {
+        "type": "object",
+        "properties": {
+          "provider_id": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider_id"
+        ]
+      },
+      "AppPaymentReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "context_id": {
+            "type": "string"
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "upi",
+              "external"
+            ]
+          },
+          "option_id": {
+            "type": "string"
+          },
+          "upi_id": {
+            "type": "string"
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "reported",
+              "confirmed",
+              "reversed"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "provider"
+            ]
+          },
+          "initiated_by": {
+            "type": "string"
+          },
+          "initiated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "confirmed_by": {
+            "type": "string"
+          },
+          "confirmation": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_evidence": {
+            "type": "boolean"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "context_id",
+          "amount_minor",
+          "method",
+          "state",
+          "origin",
+          "initiated_by",
+          "initiated_at",
+          "has_evidence",
+          "business_ref",
+          "customer_id"
+        ]
+      },
+      "AppPaymentOpenInput": {
+        "type": "object",
+        "properties": {
+          "payee_kind": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "office"
+            ]
+          },
+          "payee_id": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "payee_name": {
+            "type": "string"
+          },
+          "due_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "payee_kind",
+          "payee_id",
+          "business_ref",
+          "customer_id",
+          "purpose",
+          "payee_name",
+          "due_minor",
+          "partial"
+        ]
+      },
       "BillsCustomerPage": {
         "type": "object",
         "required": [
@@ -610,6 +2917,7 @@
           "due_count"
         ],
         "properties": {
+          "payments_enabled": { "type": "boolean" },
           "bills": {
             "type": "array",
             "items": {
@@ -743,6 +3051,7 @@
           "bills"
         ],
         "properties": {
+          "payments_enabled": { "type": "boolean" },
           "zonities": {
             "type": "array",
             "items": {

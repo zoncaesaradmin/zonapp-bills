@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestProviderChecksGatewayIdentityBeforeUsingBillingContext(t *testing.T) {
@@ -160,4 +161,104 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	call(http.MethodPut, resource, "provider", "office-admin", edit, http.StatusNoContent)
 	call(http.MethodDelete, resource+"&version=1", "provider", "office-admin", "", http.StatusConflict)
 	call(http.MethodDelete, resource+"&version=2", "provider", "office-admin", "", http.StatusNoContent)
+}
+
+func TestBillsUsesPlatformPaymentReceipts(t *testing.T) {
+	const member = "11111111111111111111111111111111"
+	const other = "22222222222222222222222222222222"
+	const account = "account-a"
+	const zone = "52f4a831-72f7-43fe-97d1-e540c3217b96"
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err = db.Exec(schema); err != nil {
+		t.Fatal(err)
+	}
+	service := &Service{db: db}
+	scope := Scope{Account: account, Provider: zone, CanIssue: true, ManagedZonities: []ManagedZonity{{ID: zone, Name: "Community"}}, Roster: BillingRoster{ZonityName: "Community", Members: []BillingMember{{ID: member, PhoneSuffix: "0123"}}}}
+	preview, err := service.Preview(t.Context(), scope, zone, "2026-12", func(string) (BillingRoster, error) { return scope.Roster, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = service.Issue(t.Context(), scope, "admin", "Community", IssueInput{Zonity: zone, Month: "2026-12", DueDate: "2026-12-31", Amount: 45000, Description: "Maintenance", Revision: preview.Revision, Excluded: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	var state string
+	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "" {
+			t.Error("missing app grant")
+			w.WriteHeader(403)
+			return
+		}
+		switch r.URL.Path {
+		case paymentPath + "open":
+			var p billPayable
+			if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+				t.Error(err)
+			}
+			if p.Due != 45000 || p.Payee != zone || p.Customer != member || p.Reference != "1" || p.Kind != "office" {
+				t.Errorf("incorrect app payable: %+v", p)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"id": "context-1"})
+		case paymentPath + "effects":
+			if state == "" {
+				_ = json.NewEncoder(w).Encode([]engineReceipt{})
+				return
+			}
+			now := time.Now()
+			original := engineReceipt{BusinessRef: "1", Customer: member, ID: "receipt-1", State: state, Amount: 45000, ConfirmedBy: "staff", ConfirmedAt: &now}
+			if state == "replacement" {
+				replacement := original
+				replacement.ID, replacement.State = "receipt-2", "confirmed"
+				original.State = "reversed"
+				_ = json.NewEncoder(w).Encode([]engineReceipt{replacement, original})
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]engineReceipt{original})
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer platform.Close()
+	service.paymentOrigin = platform.URL
+	mux := http.NewServeMux()
+	service.register(mux)
+	call := func(method, path, user string, body string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.Header.Set("X-Appliance-Auth-Audience", "customer")
+		r.Header.Set("X-Appliance-Auth-Method", "mobile_otp")
+		r.Header.Set("X-Appliance-Auth-Domain", "application")
+		r.Header.Set("X-Appliance-Operator-Account-ID", account)
+		r.Header.Set("X-Appliance-Operator-User-ID", user)
+		r.Header.Set("X-Zonapp-Provider-Grant", "fixture-customer-grant")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s got %d: %s", method, path, w.Code, w.Body.String())
+		}
+		return w
+	}
+	const open = "/api/customer/v1/applications/bills/payments/open"
+	const list = "/api/customer/v1/applications/bills/bills"
+	call("POST", open, other, `{"bill_id":1}`, 404)
+	call("POST", open, member, `{"bill_id":1}`, 200)
+	for _, step := range []struct {
+		state string
+		due   int
+	}{{"", 1}, {"confirmed", 0}, {"confirmed", 0}, {"reversed", 1}, {"confirmed", 0}, {"replacement", 0}, {"replacement", 0}} {
+		state = step.state
+		w := call("GET", list, member, "", 200)
+		var view customerView
+		if json.Unmarshal(w.Body.Bytes(), &view) != nil || view.Due != step.due || len(view.Bills) != 1 || !view.PaymentsEnabled {
+			t.Fatalf("receipt state %s: %s", state, w.Body.String())
+		}
+		if state == "replacement" && (view.Bills[0].Reference == nil || *view.Bills[0].Reference != "receipt-2") {
+			t.Fatalf("replacement receipt did not settle the bill: %s", w.Body.String())
+		}
+	}
 }

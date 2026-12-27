@@ -18,12 +18,16 @@ type Service struct {
 	db              *sql.DB
 	providerContext providerContextReader
 	officeContext   providerContextReader
+	paymentOrigin   string
 }
 
 func (s *Service) register(mux *http.ServeMux) {
 	const customerAPI = "/api/customer/v1/applications/" + Slug
 	const providerAPI = "/api/provider/v1/applications/" + Slug
 	mux.HandleFunc(customerAPI+"/bills", s.customer)
+	mux.HandleFunc(customerAPI+"/payments/open", s.customerOpenPayment)
+	mux.HandleFunc(providerAPI+"/payments/open", s.providerOpenPayment)
+	mux.HandleFunc(providerAPI+"/payments/{path...}", s.providerPayments)
 	mux.HandleFunc(providerAPI+"/bills", s.provider)
 	mux.HandleFunc(providerAPI+"/schedules", s.scheduleCollection)
 	mux.HandleFunc(providerAPI+"/schedules/{id}", s.scheduleResource)
@@ -105,8 +109,9 @@ func methodNotAllowed(w http.ResponseWriter, r *http.Request, allow string) {
 }
 
 type providerView struct {
-	Zonities  []Zonity `json:"zonities"`
-	CanRecord bool     `json:"can_record"`
+	Zonities        []Zonity `json:"zonities"`
+	CanRecord       bool     `json:"can_record"`
+	PaymentsEnabled bool     `json:"payments_enabled,omitempty"`
 	Preview
 }
 
@@ -191,7 +196,7 @@ func (s *Service) provider(w http.ResponseWriter, r *http.Request) {
 			problem(w, r, err)
 			return
 		}
-		out := providerView{Zonities: zones, CanRecord: true, Preview: Preview{Recipients: []Recipient{}, Bills: []Bill{}}}
+		out := providerView{Zonities: zones, CanRecord: true, PaymentsEnabled: s.paymentOrigin != "", Preview: Preview{Recipients: []Recipient{}, Bills: []Bill{}}}
 		zone, month := r.URL.Query().Get("zonity_id"), r.URL.Query().Get("month")
 		if r.URL.Query().Get("history") == "1" {
 			period, invalid := monthDate(month)
@@ -204,6 +209,10 @@ func (s *Service) provider(w http.ResponseWriter, r *http.Request) {
 			out.Preview, err = s.Preview(ctx, scope, zone, month, access.loadRoster)
 		}
 		if err != nil {
+			problem(w, r, err)
+			return
+		}
+		if err := s.syncPayments(r, out.Bills, scope.Account); err != nil {
 			problem(w, r, err)
 			return
 		}
@@ -241,7 +250,13 @@ func (s *Service) provider(w http.ResponseWriter, r *http.Request) {
 		if !readJSON(w, r, &in) {
 			return
 		}
-		if err := s.RecordPayment(ctx, scope, access.user, in.ID, in.Reference); err != nil {
+		var err error
+		if s.paymentOrigin != "" {
+			err = s.recordLegacyPayment(r, scope, access.user, in.ID, in.Reference)
+		} else {
+			err = s.RecordPayment(ctx, scope, access.user, in.ID, in.Reference)
+		}
+		if err != nil {
 			problem(w, r, err)
 			return
 		}
@@ -372,9 +387,10 @@ func (s *Service) saveScheduleRequest(w http.ResponseWriter, r *http.Request, ac
 }
 
 type customerView struct {
-	Bills []Bill `json:"bills"`
-	Next  int64  `json:"next_cursor,omitempty"`
-	Due   int    `json:"due_count"`
+	PaymentsEnabled bool   `json:"payments_enabled,omitempty"`
+	Bills           []Bill `json:"bills"`
+	Next            int64  `json:"next_cursor,omitempty"`
+	Due             int    `json:"due_count"`
 }
 
 func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
@@ -397,6 +413,7 @@ func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
 		cursor = value
 	}
 	out := customerView{}
+	out.PaymentsEnabled = s.paymentOrigin != ""
 	var err error
 	out.Bills, err = s.bills(ctx, `WHERE r.account_id=?1 AND r.user_id=?2 AND (?3=0 OR r.id<?3) ORDER BY r.id DESC LIMIT 31`, false, principal.AccountID, principal.UserID, cursor)
 	if err != nil {
@@ -406,6 +423,10 @@ func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
 	if len(out.Bills) > 30 {
 		out.Bills = out.Bills[:30]
 		out.Next = out.Bills[29].ID
+	}
+	if err = s.syncPayments(r, out.Bills, principal.AccountID); err != nil {
+		problem(w, r, err)
+		return
 	}
 	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM bills WHERE account_id=?1 AND user_id=?2 AND paid_at IS NULL`, principal.AccountID, principal.UserID).Scan(&out.Due)
 	if err != nil {

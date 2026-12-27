@@ -67,7 +67,7 @@ func main() {
 		}
 	}
 	mux := http.NewServeMux()
-	service := &Service{db: db, providerContext: provider, officeContext: office}
+	service := &Service{db: db, providerContext: provider, officeContext: office, paymentOrigin: os.Getenv("ZONAPP_PLATFORM_CONTEXT_ORIGIN")}
 	service.register(mux)
 	web, err := fs.Sub(assets, "web")
 	if err != nil {
