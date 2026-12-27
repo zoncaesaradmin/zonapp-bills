@@ -1,4 +1,5 @@
 import { mountWorkspaceHeader, workspaceBackDestination } from "./workspace-header/header.js";
+import { appendNumberField } from "./workspace-header/number-field.js";
 
 const provider = location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
@@ -108,6 +109,7 @@ function readFeedback(parent, label, load, focusTarget, blockWhileStale) {
 
 function field(form, title, tag, attributes) {
   const input = element(tag, "", attributes);
+  if (tag === "input" && input.type === "number") return appendNumberField(form, title, input);
   const label = element("label", title);
   label.append(input);
   form.append(label);

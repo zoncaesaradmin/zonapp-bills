@@ -9,4 +9,7 @@ test run preview package:
 	@if [ ! -f "$(KIT_DIR)/build-app.sh" ] || ! grep -Fqs 'export function workspaceBackDestination' "$(KIT_DIR)/go/workspace-header/header.js"; then \
 		echo 'Use a Zonapp Kit that supports workspace launcher Back links.' >&2; exit 2; \
 	fi
+	@if [ ! -f "$(KIT_DIR)/go/workspace-header/number-field.js" ]; then \
+		echo 'Use Zonapp Kit 1.0.36 or later for workspace numeric controls.' >&2; exit 2; \
+	fi
 	KIT="$(KIT)" TARGET_ARCH="$(TARGET_ARCH)" bash "$(KIT_DIR)/build-app.sh" $@
