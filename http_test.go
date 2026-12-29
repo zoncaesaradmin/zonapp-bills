@@ -68,13 +68,13 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 			return
 		}
 		actor, method, _ := strings.Cut(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), ":")
-		if actor != "office-admin" && actor != "office-staff" {
+		if actor != "office-admin" && actor != "office-staff" && actor != "operator-fixture" {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		result := officeContext{App: Slug, Account: account, User: actor, Method: method,
 			Zonity: ManagedZonity{ID: zone, Name: "Office Zonity"}, Permissions: []string{"office.app.use"}}
-		isAdmin := actor == "office-admin"
+		isAdmin := actor == "office-admin" || actor == "operator-fixture"
 		if isAdmin {
 			result.Permissions = append(result.Permissions, "office.app.manage", "office.roster.read")
 		}
@@ -102,8 +102,12 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 		request.Header.Set("X-Appliance-Auth-Domain", "application")
 		request.Header.Set("X-Appliance-Operator-Account-ID", account)
 		request.Header.Set("X-Appliance-Operator-User-ID", user)
-		if audience == "provider" {
+		if audience == "provider" || audience == "operator" {
 			request.Header.Set("X-Zonapp-Provider-Grant", user+":"+method)
+		}
+		if audience == "operator" {
+			request.Header.Set("X-Appliance-Auth-Method", "session")
+			request.Header.Set("X-Appliance-Auth-Domain", "local")
 		}
 		if body != "" {
 			request.Header.Set("Content-Type", "application/json")
@@ -122,7 +126,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	}
 	issue := fmt.Sprintf(`{"zonity_id":%q,"month":"2026-12","due_date":"2026-12-31","amount_minor":1250,"description":"Office dues","revision":%q,"excluded":[]}`, zone, billView.Revision)
 	call(http.MethodPost, path, "provider", "office-staff", issue, http.StatusForbidden)
-	call(http.MethodPost, path, "provider", "office-admin", issue, http.StatusNoContent)
+	call(http.MethodPost, path, "operator", "operator-fixture", issue, http.StatusNoContent)
 	call(http.MethodPost, path, "provider", "office-admin", issue, http.StatusConflict)
 	call(http.MethodGet, strings.Replace(path, zone, "other-zonity", 1)+"&month=2026-12", "provider", "office-admin", "", http.StatusForbidden)
 	call(http.MethodGet, path+"&provider_id=legacy-provider", "provider", "office-admin", "", http.StatusForbidden)
@@ -150,7 +154,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	}
 	schedule := fmt.Sprintf(`{"description":"Scheduled dues","amount_minor":1250,"start_month":"2099-01","end_month":"2099-03","due_day":5,"recipient_ids":[%q],"request_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}`, member)
 	call(http.MethodPost, schedulesPath+zonityQuery, "provider", "office-staff", schedule, http.StatusForbidden)
-	call(http.MethodPost, schedulesPath+zonityQuery, "provider", "office-admin", schedule, http.StatusNoContent)
+	call(http.MethodPost, schedulesPath+zonityQuery, "operator", "operator-fixture", schedule, http.StatusNoContent)
 	listing := call(http.MethodGet, schedulesPath+zonityQuery, "provider", "office-admin", "", http.StatusOK)
 	if err := json.Unmarshal(listing.Body.Bytes(), &view); err != nil || len(view.Schedules) != 1 || view.Schedules[0].NextMonth != "2099-01" {
 		t.Fatalf("unexpected schedule listing: %s, %v", listing.Body, err)
@@ -158,9 +162,9 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	resource := fmt.Sprintf("%s/%d%s", schedulesPath, view.Schedules[0].ID, zonityQuery)
 	call(http.MethodDelete, resource+"&version=1", "provider", "office-staff", "", http.StatusForbidden)
 	edit := fmt.Sprintf(`{"description":"Updated dues","amount_minor":1500,"start_month":"2099-01","end_month":"2099-04","due_day":5,"recipient_ids":[%q],"version":1}`, member)
-	call(http.MethodPut, resource, "provider", "office-admin", edit, http.StatusNoContent)
+	call(http.MethodPut, resource, "operator", "operator-fixture", edit, http.StatusNoContent)
 	call(http.MethodDelete, resource+"&version=1", "provider", "office-admin", "", http.StatusConflict)
-	call(http.MethodDelete, resource+"&version=2", "provider", "office-admin", "", http.StatusNoContent)
+	call(http.MethodDelete, resource+"&version=2", "operator", "operator-fixture", "", http.StatusNoContent)
 }
 
 func TestBillsUsesPlatformPaymentReceipts(t *testing.T) {

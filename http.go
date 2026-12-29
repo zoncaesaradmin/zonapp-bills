@@ -124,7 +124,15 @@ type billingAccess struct {
 }
 
 func (s *Service) providerAccess(w http.ResponseWriter, r *http.Request) (billingAccess, bool) {
-	principal, ok := actor(w, r, sdk.Provider)
+	audience := sdk.Provider
+	if r.Header.Get("X-Appliance-Auth-Audience") == "operator" {
+		audience = sdk.Operator
+		if r.URL.Query().Has("provider_id") {
+			problem(w, r, ErrForbidden)
+			return billingAccess{}, false
+		}
+	}
+	principal, ok := actor(w, r, audience)
 	if !ok {
 		return billingAccess{}, false
 	}

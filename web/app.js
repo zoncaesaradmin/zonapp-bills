@@ -1,11 +1,13 @@
 import { mountWorkspaceHeader, workspaceBackDestination } from "./workspace-header/header.js";
 import { appendNumberField } from "./workspace-header/number-field.js";
 
-const provider = location.pathname.startsWith("/provider/");
+const operator = location.pathname.startsWith("/operator/");
+const provider = operator || location.pathname.startsWith("/provider/");
 const audience = provider ? "provider" : "customer";
-const workspace = provider ? "/provider" : "/app";
+const workspace = operator ? "/operator/zonities/administrators" : provider ? "/provider" : "/app";
 const auth = provider ? "/api/provider/v1/auth/session" : "/api/app/v1/auth/session";
-const endpoint = `/api/${audience}/v1/applications/bills/bills`;
+const appAPI = operator ? "/api/v1/operator/zonity-apps/bills" : `/api/${audience}/v1/applications/bills`;
+const endpoint = `${appAPI}/bills`;
 const legacyFixture = location.hostname === "127.0.0.1" && new URLSearchParams(location.search).get("fixture") === "1";
 const status = document.querySelector("#status");
 const pageProblem = document.querySelector("#problem");
@@ -29,9 +31,13 @@ function newID() {
 
 async function request(path, method = "GET", data) {
   const body = data === undefined ? undefined : JSON.stringify(data);
-  const response = await fetch(path, {
-    method, body, headers: body ? { "Content-Type": "application/json" } : undefined
-  });
+  const headers=body?{"Content-Type":"application/json"}:{};
+  if(operator && path.startsWith("/api/v1/operator/")){
+    const stored=localStorage.getItem("appliance.controlplane-ui.auth")||sessionStorage.getItem("appliance.controlplane-ui.auth");
+    const token=stored?JSON.parse(stored).accessToken:undefined;if(!token)throw new Error("Sign in to the operator workspace again.");
+    headers.Authorization=`Bearer ${token}`;
+  }
+  const response = await fetch(path, {method, body, headers});
   const result = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(result?.detail || (response.status === 401 ? "Your session has expired. Sign in again." : `Request failed (${response.status}).`));
@@ -172,8 +178,11 @@ async function providerScreen(workType, fixture) {
   let providerID;
   let providerRole;
   if (office) {
-    header.setBack("/provider/office");
-    zones = (await request("/api/provider/v1/office")).zonities;
+    if(operator){
+      const zonity=launch.get("zonity_id");if(!zonity)throw new Error("Choose an owned Zonity in the operator workspace.");
+      const team=await request(`/api/v1/operator/providers/zonity-office?${new URLSearchParams({zonity_id:zonity})}`);
+      zones=[{...team.zonity,role:"admin"}];header.setBack(`${workspace}?${new URLSearchParams({zonity_id:zonity})}`);
+    }else{header.setBack("/provider/office");zones=(await request("/api/provider/v1/office")).zonities;}
     if (!zones.length) {
       content.append(element("p", "You need a Zonity Admin Team assignment to manage bills."));
       return;
@@ -255,7 +264,7 @@ async function providerScreen(workType, fixture) {
     const role = selected && (office ? selected.role : providerRole);
     header.setContext(role, zones.length === 1 ? selected?.name : undefined);
     if (office) {
-      const back = selected ? `/provider/office?${new URLSearchParams({ zonity_id: selected.id })}` : "/provider/office";
+      const back = selected ? `${operator?workspace:"/provider/office"}?${new URLSearchParams({zonity_id:selected.id})}` : operator?workspace:"/provider/office";
       header.setBack(back);
     }
     if (!selected) return;
@@ -271,7 +280,7 @@ async function providerScreen(workType, fixture) {
   await loadZonity(initialZone);
 }
 
-const scheduleEndpoint = "/api/provider/v1/applications/bills/schedules";
+const scheduleEndpoint = `${appAPI}/schedules`;
 const monthFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" });
 const dateFormatter = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
@@ -571,7 +580,7 @@ function providerHistory(panel, billingURL, showProvider) {
       const card = billCard(bill, showProvider ? bill.provider_name : undefined);
       card.append(element("p", maskedPhone(bill.phone_suffix)));
       if(data.payments_enabled){
-        const pay=element("button",bill.paid_at?"View payment":"Record or confirm payment",{type:"button"});pay.onclick=()=>work(pay,async()=>{const path=billingURL({}).replace(/\/bills\?/,"/payments/open?");const ctx=await request(path,"POST",{bill_id:bill.id});const params=new URLSearchParams(path.split("?")[1]);params.set("context_id",ctx.id);if(showProvider){params.set("payments","1");location.assign(`/provider/office?${params}`);}else{location.assign(`/provider/payments?${params}`);}});card.append(pay);
+        const pay=element("button",bill.paid_at?"View payment":"Record or confirm payment",{type:"button"});pay.onclick=()=>work(pay,async()=>{const path=billingURL({}).replace(/\/bills\?/,"/payments/open?");const ctx=await request(path,"POST",{bill_id:bill.id});const params=new URLSearchParams(path.split("?")[1]);params.set("context_id",ctx.id);if(showProvider){params.set("payments","1");location.assign(operator?`/operator/zonities/collections?${params}`:`/provider/office?${params}`);}else{location.assign(`/provider/payments?${params}`);}});card.append(pay);
       } else if (data.can_record && !bill.paid_at) {
         const payment = element("form");
         const reference = field(payment, "Payment reference", "input", { required: true, maxLength: 100 });
@@ -610,6 +619,7 @@ async function start() {
   header.setBack(workspace);
   header.setPrevious();
   header.setContext();
+  if(operator){await providerScreen("office",false);return;}
   const session = await request(auth);
   const fixture = session?.fixture || legacyFixture;
   if (!session?.authenticated) {
