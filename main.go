@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"embed"
 	"io/fs"
 	"log"
@@ -10,11 +9,8 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"miniapp/sdk"
-
-	_ "modernc.org/sqlite"
 )
 
 //go:embed web/*
@@ -29,18 +25,13 @@ func main() {
 	slog.SetDefault(logger)
 
 	addr := os.Getenv("ZONAPP_LISTEN_ADDR")
-	data := os.Getenv("ZON_APP_DATA_DIR")
-	if data == "" {
-		data = "/var/lib/zon-app"
-	}
-	db, err := sql.Open("sqlite", filepath.Join(data, "bills.sqlite")+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+	db, err := openPostgres(context.Background(), os.Getenv("ZONAPP_DATABASE_DSN"))
 	if err != nil {
-		log.Fatal("open billing store: ", err)
+		log.Fatal(err)
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		log.Fatal("initialize billing store: ", err)
+	if err := initializeStore(context.Background(), db); err != nil {
+		log.Fatal("initialize billing database failed")
 	}
 	var provider, office providerContextReader
 	if os.Getenv("ZONAPP_LOCAL_FIXTURE") == "1" {
@@ -77,10 +68,7 @@ func main() {
 		mux.Handle("GET "+prefix, http.StripPrefix(prefix, http.FileServer(http.FS(web))))
 		sdk.RegisterWorkspaceHeader(mux, prefix)
 	}
-	sdk.RegisterHealth(mux, func(ctx context.Context) error {
-		_, err := db.ExecContext(ctx, "BEGIN IMMEDIATE; ROLLBACK;")
-		return err
-	})
+	sdk.RegisterHealth(mux, db.PingContext)
 	server := sdk.NewServer(addr, mux)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

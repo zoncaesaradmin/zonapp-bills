@@ -423,7 +423,7 @@ func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
 	out := customerView{}
 	out.PaymentsEnabled = s.paymentOrigin != ""
 	var err error
-	out.Bills, err = s.bills(ctx, `WHERE r.account_id=?1 AND r.user_id=?2 AND (?3=0 OR r.id<?3) ORDER BY r.id DESC LIMIT 31`, false, principal.AccountID, principal.UserID, cursor)
+	out.Bills, err = s.bills(ctx, `WHERE r.account_id=$1 AND r.user_id=$2 AND ($3=0 OR r.id<$3) ORDER BY r.id DESC LIMIT 31`, false, principal.AccountID, principal.UserID, cursor)
 	if err != nil {
 		problem(w, r, err)
 		return
@@ -436,7 +436,7 @@ func (s *Service) customer(w http.ResponseWriter, r *http.Request) {
 		problem(w, r, err)
 		return
 	}
-	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM bills WHERE account_id=?1 AND user_id=?2 AND paid_at IS NULL`, principal.AccountID, principal.UserID).Scan(&out.Due)
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM bills WHERE account_id=$1 AND user_id=$2 AND paid_at IS NULL`, principal.AccountID, principal.UserID).Scan(&out.Due)
 	if err != nil {
 		problem(w, r, err)
 		return

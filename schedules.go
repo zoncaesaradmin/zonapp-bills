@@ -122,8 +122,8 @@ func (in *scheduleInput) dates() (string, string, error) {
 
 func (s *Service) schedules(ctx context.Context, scope Scope, zone string) ([]billingSchedule, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.id,s.description,s.amount_minor,s.frequency,s.start_on,COALESCE(s.end_on,''),
-		s.due_day,s.version,s.next_on,(SELECT json_group_array(user_id) FROM bills_schedule_recipients WHERE schedule_id=s.id)
-		FROM bills_schedules s WHERE s.account_id=?1 AND s.provider_id=?2 AND s.zonity_id=?3 AND s.deleted_at IS NULL
+		s.due_day,s.version,s.next_on,(SELECT COALESCE(json_agg(user_id)::text,'[]') FROM bills_schedule_recipients WHERE schedule_id=s.id)
+		FROM bills_schedules s WHERE s.account_id=$1 AND s.provider_id=$2 AND s.zonity_id=$3 AND s.deleted_at IS NULL
 		ORDER BY s.id DESC`, scope.Account, scope.Provider, zone)
 	if err != nil {
 		return nil, err
@@ -183,7 +183,7 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 		(id != 0 && (input.RequestID != "" || input.Version < 1)) {
 		return ErrInvalid
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginWrite(ctx)
 	if err != nil {
 		return err
 	}
@@ -192,7 +192,7 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 	if id == 0 {
 		var deleted bool
 		err := tx.QueryRowContext(ctx, `SELECT deleted_at IS NOT NULL FROM bills_schedules
-			WHERE account_id=?1 AND provider_id=?2 AND zonity_id=?3 AND request_id=?4`, scope.Account, scope.Provider, zone, input.RequestID).Scan(&deleted)
+			WHERE account_id=$1 AND provider_id=$2 AND zonity_id=$3 AND request_id=$4`, scope.Account, scope.Provider, zone, input.RequestID).Scan(&deleted)
 		if err == nil {
 			if deleted {
 				return ErrConflict
@@ -207,7 +207,7 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 		}
 		err = tx.QueryRowContext(ctx, `INSERT INTO bills_schedules(account_id,provider_id,zonity_id,zonity_name,provider_name,
 			request_id,description,amount_minor,frequency,start_on,end_on,due_day,next_on,updated_by)
-			VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,NULLIF(?11,''),?12,?10,?13) RETURNING id`,
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11,''),$12,$10,$13) RETURNING id`,
 			scope.Account, scope.Provider, zone, scope.Roster.ZonityName, providerName, input.RequestID,
 			name, input.Amount, input.Frequency, start, end, input.DueDay, actor).Scan(&id)
 		if err != nil {
@@ -218,8 +218,8 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 		var previousFrequency billFrequency
 		var version int
 		err := tx.QueryRowContext(ctx, `SELECT start_on,next_on,COALESCE(end_on,start_on),version,frequency,
-			COALESCE((SELECT MAX(occurrence_on) FROM bills_batches WHERE schedule_id=?1),'')
-			FROM bills_schedules WHERE id=?1 AND account_id=?2 AND provider_id=?3 AND zonity_id=?4 AND deleted_at IS NULL`,
+			COALESCE((SELECT MAX(occurrence_on) FROM bills_batches WHERE schedule_id=$1),'')
+			FROM bills_schedules WHERE id=$1 AND account_id=$2 AND provider_id=$3 AND zonity_id=$4 AND deleted_at IS NULL`,
 			id, scope.Account, scope.Provider, zone).Scan(&previousStart, &previousNext, &previousEnd, &version, &previousFrequency, &latestOccurrence)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
@@ -260,13 +260,13 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 		} else if start < current {
 			return ErrInvalid
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE bills_schedules SET description=?2,amount_minor=?3,start_on=?4,
-			end_on=NULLIF(?5,''),due_day=?6,next_on=?7,updated_by=?8,version=version+1,zonity_name=?9,provider_name=?10,frequency=?11 WHERE id=?1`,
+		_, err = tx.ExecContext(ctx, `UPDATE bills_schedules SET description=$2,amount_minor=$3,start_on=$4,
+			end_on=NULLIF($5,''),due_day=$6,next_on=$7,updated_by=$8,version=version+1,zonity_name=$9,provider_name=$10,frequency=$11 WHERE id=$1`,
 			id, name, input.Amount, start, end, input.DueDay, next, actor, scope.Roster.ZonityName, providerName, input.Frequency)
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM bills_schedule_recipients WHERE schedule_id=?1`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM bills_schedule_recipients WHERE schedule_id=$1`, id); err != nil {
 			return err
 		}
 	}
@@ -284,13 +284,10 @@ func (s *Service) saveSchedule(ctx context.Context, scope Scope, zone, actor, pr
 		recipients = append(recipients, member)
 		delete(roster, id)
 	}
-	members, err := json.Marshal(recipients)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO bills_schedule_recipients (schedule_id,user_id,phone_suffix)
-		SELECT ?1,value->>'id',value->>'phone_suffix' FROM json_each(?2)`, id, string(members)); err != nil {
-		return err
+	for _, member := range recipients {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO bills_schedule_recipients (schedule_id,user_id,phone_suffix) VALUES ($1,$2,$3)`, id, member.ID, member.PhoneSuffix); err != nil {
+			return err
+		}
 	}
 	last := end
 	if last == "" {
@@ -308,14 +305,14 @@ func (s *Service) deleteSchedule(ctx context.Context, scope Scope, zone, actor s
 	if version < 1 {
 		return ErrInvalid
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginWrite(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	var deleted int64
-	err = tx.QueryRowContext(ctx, `UPDATE bills_schedules SET deleted_at=CURRENT_TIMESTAMP, updated_by=?6, version=version+1
-		WHERE id=?1 AND account_id=?2 AND provider_id=?3 AND zonity_id=?4 AND version=?5 AND deleted_at IS NULL RETURNING id`,
+	err = tx.QueryRowContext(ctx, `UPDATE bills_schedules SET deleted_at=CURRENT_TIMESTAMP, updated_by=$6, version=version+1
+		WHERE id=$1 AND account_id=$2 AND provider_id=$3 AND zonity_id=$4 AND version=$5 AND deleted_at IS NULL RETURNING id`,
 		id, scope.Account, scope.Provider, zone, version, actor).Scan(&deleted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrConflict
@@ -323,7 +320,7 @@ func (s *Service) deleteSchedule(ctx context.Context, scope Scope, zone, actor s
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM bills_schedule_recipients WHERE schedule_id=?1`, deleted); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM bills_schedule_recipients WHERE schedule_id=$1`, deleted); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -342,22 +339,22 @@ func issueSchedule(ctx context.Context, tx *sql.Tx, id int64, occurrence string,
 	var batch int64
 	err = tx.QueryRowContext(ctx, `INSERT INTO bills_batches(account_id,provider_id,zonity_id,zonity_name,provider_name,
 		month,due_date,amount_minor,description,issued_by,schedule_id,occurrence_on,frequency)
-		SELECT account_id,provider_id,zonity_id,zonity_name,provider_name,?2,?3,amount_minor,description,updated_by,id,?4,frequency
-		FROM bills_schedules WHERE id=?1 RETURNING id`, id, month.Format(time.DateOnly), due.Format(time.DateOnly), occurrence).Scan(&batch)
+		SELECT account_id,provider_id,zonity_id,zonity_name,provider_name,$2,$3,amount_minor,description,updated_by,id,$4,frequency
+		FROM bills_schedules WHERE id=$1 RETURNING id`, id, month.Format(time.DateOnly), due.Format(time.DateOnly), occurrence).Scan(&batch)
 	if err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO bills(batch_id,account_id,user_id,phone_suffix)
-		SELECT ?2,s.account_id,r.user_id,r.phone_suffix FROM bills_schedule_recipients r
-		JOIN bills_schedules s ON s.id=r.schedule_id WHERE s.id=?1`, id, batch); err != nil {
+		SELECT $2,s.account_id,r.user_id,r.phone_suffix FROM bills_schedule_recipients r
+		JOIN bills_schedules s ON s.id=r.schedule_id WHERE s.id=$1`, id, batch); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE bills_schedules SET next_on=?2 WHERE id=?1`, id, frequency.next(period).Format(time.DateOnly))
+	_, err = tx.ExecContext(ctx, `UPDATE bills_schedules SET next_on=$2 WHERE id=$1`, id, frequency.next(period).Format(time.DateOnly))
 	return err
 }
 
 func (s *Service) issueNextSchedule(ctx context.Context, through string) (bool, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginWrite(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -367,7 +364,7 @@ func (s *Service) issueNextSchedule(ctx context.Context, through string) (bool, 
 	var frequency billFrequency
 	var day int
 	err = tx.QueryRowContext(ctx, `SELECT id,next_on,frequency,due_day FROM bills_schedules
-		WHERE deleted_at IS NULL AND next_on<=?1 AND next_on<=COALESCE(end_on,start_on)
+		WHERE deleted_at IS NULL AND next_on<=$1 AND next_on<=COALESCE(end_on,start_on)
 		ORDER BY next_on,id LIMIT 1`, through).Scan(&id, &occurrence, &frequency, &day)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil

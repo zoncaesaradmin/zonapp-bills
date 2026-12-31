@@ -2,13 +2,15 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Bills",
-    "version": "0.1.22"
+    "version": "0.1.23"
   },
   "x-application": {
     "apiVersion": "zon.app/v1",
     "id": "bills",
     "audiences": ["customer", "provider"],
-    "runAsUser": 12003
+    "runAsUser": 12003,
+    "storage": "postgres",
+    "replicaSafe": true
   },
   "x-zon-operator-office": {"apiPrefix": "/api/v1/operator/zonity-apps/bills", "uiPath": "/operator/mini-apps/bills/", "authorization": "owning-operator scoped office grant"},
   "paths": {

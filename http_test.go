@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -52,15 +51,7 @@ func TestOfficeBillsWithoutProviderContext(t *testing.T) {
 	const stranger = "22222222222222222222222222222222"
 	const account = "account-a"
 	const path = "/api/provider/v1/applications/bills/bills?zonity_id=" + zone
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
+	db := openTestDB(t)
 	platform := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/internal/v1/zonapps/office-context" {
 			t.Errorf("unplanned platform lookup: %s", r.URL)
@@ -172,15 +163,7 @@ func TestBillsUsesPlatformPaymentReceipts(t *testing.T) {
 	const other = "22222222222222222222222222222222"
 	const account = "account-a"
 	const zone = "52f4a831-72f7-43fe-97d1-e540c3217b96"
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
+	db := openTestDB(t)
 	service := &Service{db: db}
 	scope := Scope{Account: account, Provider: zone, CanIssue: true, ManagedZonities: []ManagedZonity{{ID: zone, Name: "Community"}}, Roster: BillingRoster{ZonityName: "Community", Members: []BillingMember{{ID: member, PhoneSuffix: "0123"}}}}
 	preview, err := service.Preview(t.Context(), scope, zone, "2026-12", func(string) (BillingRoster, error) { return scope.Roster, nil })

@@ -5,7 +5,8 @@ or **Quarterly maintenance**, and select the amount, frequency and recipients.
 Frequency options are once, weekly, every two weeks, monthly, quarterly and
 yearly. Staff can record payments and customers see their own named bills.
 
-Bills owns its SQLite data. Application Identity verifies the work
+Bills owns its billing schema and records in PostgreSQL. Application Identity
+verifies the work
 session, checks the current Zonity-scoped team capabilities, and supplies
 the active member roster through a private endpoint. The Admin Team flow can run
 with that endpoint as its only platform context dependency.
@@ -23,16 +24,20 @@ or deleted. The app catches up after a restart.
 ## Try it with the public kit
 
 Install Go 1.26 and Node.js 22 or later. Download
-Zonapp Kit 1.0.38 or later and its SHA-256 checksum from the
+Zonapp Kit 1.0.39 or later and its SHA-256 checksum from the
 [Developers page](https://zonity.in/developers/).
 Run `shasum -a 256 -c zonapp-kit-v1.tar.gz.sha256` before unpacking it.
 For standalone development, export `KIT` with the extracted directory path.
 In a maintainer workspace, export `ZON_WS` to use `$ZON_WS/zonapp-kit` by default.
 The app's `make test`, `make run`, and `make package` commands call
 `build-app.sh` from the selected kit. The script uses the kit's Go SDK directly,
-so the next build picks up a refreshed kit. Run `make test` from this repository.
+so the next build picks up a refreshed kit. Install the PostgreSQL server tools
+(`initdb` and `pg_ctl`) to run `make test`. Tests use disposable private
+PostgreSQL instances.
 
-With a preview-capable kit selected, run this from the app root.
+Create a dedicated local development PostgreSQL database. Set
+`ZONAPP_DATABASE_DSN` to its connection URL before running the preview. Bills
+initializes its tables automatically. With the kit selected, run this from the app root.
 
 ```sh
 make preview
@@ -46,8 +51,8 @@ KIT=../appliance-code/mini-apps/kit make preview
 
 Open the printed URLs. Use a regular browser window for the provider and a
 private window for the customer. The gateway stores one audience per browser
-session. Press Ctrl+C to stop the preview. To keep the SQLite data between
-runs, start it with `ZON_APP_DATA_DIR="$PWD/.local" make preview`.
+session. Press Ctrl+C to stop the preview. Reuse the same development database
+to preserve records between preview sessions.
 
 1. Click **Sign in as fixture provider**, then **Add bill**.
 2. Enter a bill name and amount. Choose **Once**, keep the fixture member
@@ -66,8 +71,8 @@ names, publishing, and lock updates, follow the
 
 ## On the appliance
 
-Install a fresh signed candidate that includes bill schedules and use a fresh
-Bills data store.
+Install a signed release containing Bills. Zon provisions its dedicated database
+and Bills initializes the schema on startup.
 An Admin signs in through the shared Provider login, selects a Zonity under
 **Zonity Admin Team**, and opens **Bills**. Admins configure billing
 schedules and choose recipients. Staff can record payments. Open the customer app

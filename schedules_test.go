@@ -1,7 +1,6 @@
 package main
 
 import (
-	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -9,15 +8,7 @@ import (
 )
 
 func TestBillingSchedulesIssueOncePerMonthAndKeepHistory(t *testing.T) {
-	db, err := sql.Open("sqlite", "file::memory:?_pragma=foreign_keys(1)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
+	db := openTestDB(t)
 	ctx := t.Context()
 	service := &Service{db: db}
 	zone := ManagedZonity{ID: "test-zone", Name: "Test Zonity"}
@@ -127,15 +118,7 @@ func TestBillingSchedulesIssueOncePerMonthAndKeepHistory(t *testing.T) {
 }
 
 func TestNamedBillsWithDifferentFrequencies(t *testing.T) {
-	db, err := sql.Open("sqlite", "file::memory:?_pragma=foreign_keys(1)")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
+	db := openTestDB(t)
 	ctx := t.Context()
 	service := &Service{db: db}
 	zone := ManagedZonity{ID: "test-zone", Name: "Test Zonity"}
@@ -178,7 +161,7 @@ func TestNamedBillsWithDifferentFrequencies(t *testing.T) {
 		}
 	}
 	for _, tc := range cases {
-		bills, err := service.bills(ctx, `WHERE b.account_id=?1 AND b.description=?2 ORDER BY b.due_date`, false, scope.Account, tc.input.Name)
+		bills, err := service.bills(ctx, `WHERE b.account_id=$1 AND b.description=$2 ORDER BY b.due_date`, false, scope.Account, tc.input.Name)
 		if err != nil || len(bills) != len(tc.due) {
 			t.Fatalf("%s bills: %+v, %v", tc.input.Name, bills, err)
 		}

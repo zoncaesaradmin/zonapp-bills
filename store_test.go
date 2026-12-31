@@ -1,20 +1,11 @@
 package main
 
 import (
-	"database/sql"
 	"testing"
 )
 
 func TestIssuedBillHistoryDoesNotReadMemberRoster(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
-		t.Fatal(err)
-	}
+	db := openTestDB(t)
 	service := &Service{db: db}
 	scope := Scope{
 		Account: "account-a", Provider: "provider-a", CanIssue: true,

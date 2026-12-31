@@ -35,13 +35,13 @@ func (s *Service) payable(ctx context.Context, account, user string, scope *Scop
 	var p billPayable
 	var zone string
 	var paid *time.Time
-	query := `SELECT b.provider_id,b.zonity_id,r.user_id,b.description,b.provider_name,b.amount_minor,r.paid_at` + billFrom + `WHERE r.account_id=?1 AND r.id=?2`
+	query := `SELECT b.provider_id,b.zonity_id,r.user_id,b.description,b.provider_name,b.amount_minor,r.paid_at` + billFrom + `WHERE r.account_id=$1 AND r.id=$2`
 	args := []any{account, id}
 	if scope != nil {
-		query += ` AND b.provider_id=?3`
+		query += ` AND b.provider_id=$3`
 		args = append(args, scope.Provider)
 	} else {
-		query += ` AND r.user_id=?3`
+		query += ` AND r.user_id=$3`
 		args = append(args, user)
 	}
 	e := s.db.QueryRowContext(ctx, query, args...).Scan(&p.Payee, &zone, &p.Customer, &p.Purpose, &p.PayeeName, &p.Due, &paid)
@@ -185,6 +185,11 @@ func (s *Service) syncPayments(r *http.Request, bills []Bill, account string) er
 		q.Add("business_ref", ref)
 		byID[ref] = b
 	}
+	tx, e := s.beginWrite(r.Context())
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
 	resp, e := s.toPayments(r, "effects?"+q.Encode(), nil)
 	if e != nil {
 		return e
@@ -197,11 +202,6 @@ func (s *Service) syncPayments(r *http.Request, bills []Bill, account string) er
 	if e = json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&data); e != nil {
 		return ErrUnavailable
 	}
-	tx, e := s.db.BeginTx(r.Context(), nil)
-	if e != nil {
-		return e
-	}
-	defer tx.Rollback()
 	// A replacement may have been started before the original receipt was
 	// reversed. Clear reversed receipts before applying any current confirmation.
 	for _, v := range data {
@@ -209,7 +209,7 @@ func (s *Service) syncPayments(r *http.Request, bills []Bill, account string) er
 		if !ok || v.Amount != b.Amount || v.State != "reversed" {
 			continue
 		}
-		if _, e = tx.ExecContext(r.Context(), `UPDATE bills SET paid_at=NULL,recorded_by=NULL,payment_reference=NULL WHERE account_id=?1 AND id=?2 AND user_id=?3 AND payment_reference=?4`, account, b.ID, v.Customer, v.ID); e != nil {
+		if _, e = tx.ExecContext(r.Context(), `UPDATE bills SET paid_at=NULL,recorded_by=NULL,payment_reference=NULL WHERE account_id=$1 AND id=$2 AND user_id=$3 AND payment_reference=$4`, account, b.ID, v.Customer, v.ID); e != nil {
 			return e
 		}
 	}
@@ -218,7 +218,7 @@ func (s *Service) syncPayments(r *http.Request, bills []Bill, account string) er
 		if !ok || v.Amount != b.Amount || v.State != "confirmed" || v.ConfirmedAt == nil || v.ConfirmedBy == "" {
 			continue
 		}
-		if _, e = tx.ExecContext(r.Context(), `UPDATE bills SET paid_at=?1,recorded_by=?2,payment_reference=?3 WHERE account_id=?4 AND id=?5 AND user_id=?6 AND (paid_at IS NULL OR payment_reference=?3)`, *v.ConfirmedAt, v.ConfirmedBy, v.ID, account, b.ID, v.Customer); e != nil {
+		if _, e = tx.ExecContext(r.Context(), `UPDATE bills SET paid_at=$1,recorded_by=$2,payment_reference=$3 WHERE account_id=$4 AND id=$5 AND user_id=$6 AND (paid_at IS NULL OR payment_reference=$3)`, *v.ConfirmedAt, v.ConfirmedBy, v.ID, account, b.ID, v.Customer); e != nil {
 			return e
 		}
 	}
@@ -226,7 +226,7 @@ func (s *Service) syncPayments(r *http.Request, bills []Bill, account string) er
 		return e
 	}
 	for i := range bills {
-		if e = s.db.QueryRowContext(r.Context(), `SELECT paid_at,payment_reference FROM bills WHERE account_id=?1 AND id=?2`, account, bills[i].ID).Scan(&bills[i].PaidAt, &bills[i].Reference); e != nil {
+		if e = s.db.QueryRowContext(r.Context(), `SELECT paid_at,payment_reference FROM bills WHERE account_id=$1 AND id=$2`, account, bills[i].ID).Scan(&bills[i].PaidAt, &bills[i].Reference); e != nil {
 			return e
 		}
 	}
@@ -265,7 +265,7 @@ func (s *Service) recordLegacyPayment(r *http.Request, scope Scope, actor string
 		return ErrUnavailable
 	}
 	var originalAmount int64
-	if e = s.db.QueryRowContext(r.Context(), `SELECT b.amount_minor`+billFrom+`WHERE r.account_id=?1 AND r.id=?2 AND b.provider_id=?3`, scope.Account, id, scope.Provider).Scan(&originalAmount); e != nil {
+	if e = s.db.QueryRowContext(r.Context(), `SELECT b.amount_minor`+billFrom+`WHERE r.account_id=$1 AND r.id=$2 AND b.provider_id=$3`, scope.Account, id, scope.Provider).Scan(&originalAmount); e != nil {
 		return e
 	}
 	payload, _ := json.Marshal(map[string]any{"key": "legacy-bill-" + strconv.FormatInt(id, 10), "method": "external", "amount_minor": originalAmount, "reference": reference})
