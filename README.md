@@ -46,7 +46,7 @@ make preview
 In a maintainer workspace, you can use the kit source directly.
 
 ```sh
-KIT=../appliance-code/mini-apps/kit make preview
+KIT=../zonapp-kit make preview
 ```
 
 Open the printed URLs. Use a regular browser window for the provider and a
